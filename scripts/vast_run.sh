@@ -5,7 +5,7 @@
 set -euo pipefail
 
 config=${1:-configs/vision/celeba.json}
-reference=${2:-results/manifest.csv}
+reference=${2-results/manifest.csv}
 run_id="celeba-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)-$$"
 output="results/$run_id"
 
@@ -18,10 +18,15 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv || true
 printf '== Downloading CelebA ==\n'
 uv run --locked python scripts/download_celeba.py --data-dir data
 
+set --
+if [[ -n "$reference" ]]; then
+  set -- --reference-manifest "$reference"
+fi
+
 printf '== Running pipeline with %s ==\n' "$config"
 uv run --locked python -m modules.vision.run \
   --config "$config" --device cuda --num-workers 8 \
-  --results-dir "$output" --export-bundle --reference-manifest "$reference"
+  --results-dir "$output" --export-bundle "$@"
 
 git rev-parse HEAD > "$output/git_commit.txt"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv > "$output/gpu.csv"

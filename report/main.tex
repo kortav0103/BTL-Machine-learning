@@ -143,158 +143,135 @@ This report presents a complete, reproducible Machine Learning pipeline for Task
 \section{Introduction and Problem Definition}
 \label{sec:intro}
 
-\subsection{Motivation and Problem Formulation}
-\label{subsec:problem_formulation}
+Given an aligned face image, we predict whether each of three CelebA annotations is present: \code{Smiling}, \code{Male}, and \code{Eyeglasses}. Each attribute is a separate binary classification task, so a face can be positive for several targets. We compare features from frozen ResNet-18 and MobileNetV3-Large backbones by fitting logistic regression and a linear SVM on each set of features. A majority-class baseline shows what can be achieved without using the image.
 
-Automated recognition of facial attributes---such as facial expressions, demographic cues, and eyewear---supports practical computer vision applications including portrait retrieval, content moderation, face-verification indexing, and human--computer interaction. Raw facial images, however, reside in high-dimensional pixel spaces (e.g., $178 \times 218 \times 3 = 116{,}412$ values per image in CelebA) where direct classical classification is ineffective due to variations in illumination, pose, background clutter, and alignment.
+CelebA has 202,599 face images and 40 binary annotations per image~\cite{liu2015celeba}. The aligned crops are $178 \times 218$ RGB images. As Figure~\ref{fig:eda_samples} shows, pose and lighting still vary across crops. We sample 28,000 images from the official partitions, using 20,000 to fit the classifiers, 4,000 to select settings, and 4,000 for final evaluation.
 
-A widely adopted and computationally efficient Machine Learning strategy for image data is \emph{transfer learning via frozen pretrained feature extraction}: a deep Convolutional Neural Network (CNN) pretrained on ImageNet~\cite{deng2009imagenet} transforms each image into a compact, semantically rich embedding vector, which is then stored to disk and used as input to lightweight classical classifiers.
+Table~\ref{tab:intro_classes} shows how the targets differ in class balance. \code{Smiling} is nearly balanced and \code{Male} has a smaller positive class. Only 6.50\% of training images are positive for \code{Eyeglasses}. On that split, predicting every image as negative would yield 93.50\% accuracy while missing every positive example. We therefore report positive-class F1 alongside accuracy.
 
-Formally, let $\mathcal{D} = \{(I_i, y_i^{(t)})\}_{i=1}^{N}$ denote a set of aligned RGB face images $I_i \in \mathbb{R}^{3 \times H \times W}$ paired with binary attribute labels $y_i^{(t)} \in \{0, 1\}$ for each target attribute $t \in \{\text{\code{Smiling}}, \text{\code{Male}}, \text{\code{Eyeglasses}}\}$. Given a frozen pretrained feature extractor $\phi_b : \mathbb{R}^{3 \times 224 \times 224} \to \mathbb{R}^{d_b}$ indexed by backbone $b \in \{\text{ResNet-18}, \text{MobileNetV3-Large}\}$ and a deterministic image transform $T(\cdot)$, each image is mapped to a feature vector $\mathbf{x}_i = \phi_b(T(I_i)) \in \mathbb{R}^{d_b}$. For each target attribute $t$ independently, our objective is to learn a classical binary classifier $g_{\theta}^{(t)} : \mathbb{R}^{d_b} \to \{0, 1\}$ (together with a continuous positive-class score $s_{\theta}^{(t)}(\mathbf{x}_i) \in \mathbb{R}$) by minimizing a regularized empirical loss on the training split $\mathcal{D}_{\text{train}}$, selecting hyperparameters solely on the validation split $\mathcal{D}_{\text{val}}$, and reporting final generalization performance on the held-out test split $\mathcal{D}_{\text{test}}$.
+\begin{table}[H]
+  \centering
+  \caption{Target label counts in the 20,000-image training subset.}
+  \label{tab:intro_classes}
+  \small
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Attribute & Positive & Negative & Positive share \\
+    \midrule
+    \code{Smiling} & 9,534 & 10,466 & 47.67\% \\
+    \code{Male} & 8,509 & 11,491 & 42.55\% \\
+    \code{Eyeglasses} & 1,299 & 18,701 & 6.50\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-\subsection{Project Objectives and Scope}
-\label{subsec:objectives}
-
-Aligned with \textbf{Task~3 (Machine Learning with Image Data)} of the Machine Learning (CO3117) course assignment, this project pursues four concrete objectives:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{Exploratory Data Analysis (EDA)}: Audit the structural integrity, image properties, official splits, facial landmarks, bounding boxes, and 40-attribute distributions of the CelebA dataset~\cite{liu2015celeba} before modeling.
-  \item \textbf{Modular Feature-Extraction Pipeline}: Build a configuration-driven Python pipeline that preprocesses images, extracts embeddings from multiple pretrained CNN backbones, and serializes row-aligned features to \code{.npy}/\code{.npz} files.
-  \item \textbf{Controlled Model Comparison}: Train and compare two classical linear classifiers (\code{LogisticRegression} and \code{LinearSVC}) against a \code{Majority} baseline across both backbones and three attributes with distinct class-balance characteristics, under strict data-leakage controls.
-  \item \textbf{Quantitative and Qualitative Analysis}: Evaluate all 18 configurations with imbalance-aware metrics (\code{F1-score}, \code{Balanced Accuracy}, and Receiver Operating Characteristic Area Under the Curve, \code{ROC-AUC}), inspect regularization sensitivity, and analyze high-confidence test errors visually.
-\end{enumerate}
-
-\textbf{Scope boundaries.} Each target attribute is modeled as an independent binary classification task rather than a joint 40-attribute multi-label problem. All experiments use a deterministic 28,000-image subset sampled from CelebA's official splits with \code{seed = 42}, and backbones remain frozen (no end-to-end deep fine-tuning is performed in this study). While the codebase also exposes \code{resnet50} as a configurable extractor option, all executed experiments and reported results cover \code{resnet18} and \code{mobilenet\_\allowbreak{}v3\_\allowbreak{}large} exclusively.
-
-\subsection{Report Organization}
-\label{subsec:organization}
-
-The remainder of this report is organized as follows. Section~\ref{sec:eda} describes the CelebA dataset, data sources, integrity audits, exploratory findings, and the 28,000-image sampling design. Section~\ref{sec:methodology} details the end-to-end pipeline architecture, preprocessing rationale, feature extraction, classifier formulations, and leakage-prevention safeguards. Section~\ref{sec:setup} specifies the experimental matrix, hardware/software environment, and evaluation metrics. Section~\ref{sec:results} presents the quantitative comparison across all 18 configurations, hyperparameter sensitivity curves, backbone/classifier analyses, confusion matrices, and qualitative error inspection. Section~\ref{sec:discussion} synthesizes key findings, discusses limitations and future work, and concludes the study. Appendices~\ref{app:repo} and~\ref{app:tuning} provide repository reproducibility instructions and full validation tuning tables.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth,height=0.36\textheight,keepaspectratio]{figures/eda_sample_attributes.png}
+  \caption{Eight randomly sampled aligned CelebA crops. Each image shows up to five positive dataset labels.}
+  \label{fig:eda_samples}
+\end{figure}
 
 % --------------------------------------------------
 \section{Dataset Description and Exploratory Data Analysis}
 \label{sec:eda}
 
-\subsection{CelebA Dataset Overview and Data Sources}
+\subsection{Data sources and official splits}
 \label{subsec:dataset_overview}
-
-The \textbf{CelebFaces Attributes (CelebA)} dataset~\cite{liu2015celeba} is a large-scale facial-attribute benchmark comprising \textbf{202,599} celebrity face images annotated with 40 binary attributes (encoded as $\{-1, +1\}$), 5 facial landmark coordinates (left eye, right eye, nose, left mouth corner, right mouth corner), raw-image face bounding boxes, and an official three-way evaluation partition (\code{0 = train}, \code{1 = validation}, \code{2 = test}).
-
-\textbf{Transparency regarding dual data sources.} Two public distributions of CelebA were used at different stages of the project, and their exact relationship is recorded here for reproducibility:
-\begin{itemize}[leftmargin=18pt, itemsep=2pt]
-  \item \textbf{Full-dataset EDA (\code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}, cells~1--33, plus \code{run\_\allowbreak{}eda()} in cell~35)}: Performed on the original Kaggle release~\cite{celeba_kaggle}, which includes aligned JPEG crops (\code{img\_\allowbreak{}align\_\allowbreak{}celeba}, mean file size $6.87\text{ KiB}$), raw bounding boxes, aligned landmarks, all 40 attributes, and the official partition table across all 202,599 entries.
-  \item \textbf{GPU classification pipeline (\code{scripts/\allowbreak{}download\_\allowbreak{}celeba.py}, \code{results/\allowbreak{}})}: To enable non-interactive downloads on remote GPU instances without Kaggle API credentials, the experiment runner fetches the public Hugging Face mirror \code{flwrlabs/\allowbreak{}celeba}~\cite{celeba_hf_mirror}. This mirror preserves the identical official splits, aligned $178 \times 218$ RGB face crops, and all 40 binary attributes, but exports images as lossless \code{.png} files (mean file size $56.43\text{ KiB}$ on a 500-image training scan), renumbers \code{image\_\allowbreak{}id} sequentially by shard, and omits landmark and bounding-box tables.
-\end{itemize}
-
-\subsection{Data Integrity Checks and Official Partitioning}
 \label{subsec:integrity}
 
-Prior to feature extraction, dedicated EDA modules (\code{modules/\allowbreak{}vision/\allowbreak{}eda/\allowbreak{}}) audited all five CelebA components on the full 202,599-image dataset. Table~\ref{tab:eda_integrity} summarizes the verification counts.
+We used the Kaggle copy of CelebA for the full-dataset analysis in
+\code{run\_vision.ipynb}~\cite{celeba_kaggle}. It provides aligned JPEGs, attribute labels,
+facial landmarks, and bounding boxes for the original images. The classification runs used
+the Hugging Face mirror~\cite{celeba_hf_mirror}, which provides aligned PNGs and preserves
+the official splits and labels. The mirror assigns new image IDs and omits the landmark and
+bounding-box tables.
 
-\begin{table}[H]
+\begin{figure}[H]
   \centering
-  \caption[Data integrity audit across all CelebA tables]{Data integrity audit across all CelebA tables (full dataset, $N = 202{,}599$) and a 500-image sample scan from \code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}.}
-  \label{tab:eda_integrity}
-  \small
-  \begin{tabularx}{\textwidth}{@{}l r r Y@{}}
-    \toprule
-    \textbf{Component} & \textbf{Rows / Files} & \textbf{Issues Found} & \textbf{Verified Integrity Details} \\
-    \midrule
-    Official Partitions & 202,599 & 0 & 0 missing IDs/codes, 0 duplicates, 0 filename overlaps across train/val/test. \\
-    40 Binary Attributes & 202,599 & 0 & 0 missing, 0 invalid numeric, 0 non-binary values outside $\{-1, 1\}$; 100\% ID match with partitions. \\
-    5 Facial Landmarks & 202,599 & 0 & 0 missing/invalid/negative coordinates across all 10 columns; 100\% ID match. \\
-    Face Bounding Boxes & 202,599 & 1 & 1 row with non-positive box dimension (\code{width}/\code{height = 0}); 0 missing or duplicate IDs. \\
-    Aligned Images (scan) & 500 & 0 & 500/500 readable, 0 non-RGB images, 1 distinct resolution ($178 \times 218\text{ px}$). \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-The official CelebA partition divides the 202,599 images into \textbf{162,770 training} (80.34\%), \textbf{19,867 validation} (9.81\%), and \textbf{19,962 test} (9.85\%) samples with zero filename overlap (Figure~\ref{fig:eda_partitions_imbalance}a). Adopting CelebA's official partition rather than a random re-split is methodologically critical because the official splits separate celebrity identities across partitions, preventing identity memorization from inflating test scores.
-
-\subsection{Exploratory Analysis of Images, Landmarks, and Attributes}
-\label{subsec:eda_findings}
-
-\textbf{Image resolution and photometry.} Table~\ref{tab:image_summary} reports descriptive statistics for 500 deterministically sampled training images from the classification run (\code{results/\allowbreak{}eda/\allowbreak{}image\_\allowbreak{}summary.csv}), and Figure~\ref{fig:eda_image_dist} illustrates their distributions. Every inspected image is an exact $178 \times 218$ RGB portrait (aspect ratio $0.8165$, zero variance). In contrast, image luminance varies widely across the dataset: mean brightness spans $0.092$ to $0.818$ (mean $0.448 \pm 0.139$), with slightly higher red-channel intensity ($0.505$) than green ($0.429$) and blue ($0.390$), reflecting warm skin-tone dominance. These wide photometric variations motivate channel-wise normalization prior to CNN inference.
-
-\begin{table}[H]
-  \centering
-  \caption[Descriptive statistics of 500 sampled training images]{Descriptive statistics of 500 deterministically sampled training images (\code{seed = 42}, \code{results/\allowbreak{}eda/\allowbreak{}image\_\allowbreak{}summary.csv}; pixel intensities normalized to $[0, 1]$).}
-  \label{tab:image_summary}
-  \small
-  \begin{tabular}{@{}l r r r r r r r@{}}
-    \toprule
-    \textbf{Metric} & \textbf{Mean} & \textbf{Std} & \textbf{Min} & \textbf{25\%} & \textbf{50\%} & \textbf{75\%} & \textbf{Max} \\
-    \midrule
-    Width (px)        & 178.00 & 0.00  & 178.00 & 178.00 & 178.00 & 178.00 & 178.00 \\
-    Height (px)       & 218.00 & 0.00  & 218.00 & 218.00 & 218.00 & 218.00 & 218.00 \\
-    Aspect Ratio      & 0.8165 & 0.0000 & 0.8165 & 0.8165 & 0.8165 & 0.8165 & 0.8165 \\
-    File Size (KiB, PNG) & 56.43 & 10.21 & 28.23 & 49.47 & 56.33 & 62.92 & 88.83 \\
-    Red Mean          & 0.5050 & 0.1469 & 0.1200 & 0.3874 & 0.5122 & 0.6109 & 0.8816 \\
-    Green Mean        & 0.4294 & 0.1404 & 0.0809 & 0.3210 & 0.4308 & 0.5339 & 0.8017 \\
-    Blue Mean         & 0.3902 & 0.1436 & 0.0498 & 0.2813 & 0.3910 & 0.4881 & 0.7565 \\
-    Brightness Mean   & 0.4475 & 0.1392 & 0.0919 & 0.3375 & 0.4464 & 0.5469 & 0.8181 \\
-    Brightness Std    & 0.2500 & 0.0555 & 0.0951 & 0.2103 & 0.2495 & 0.2894 & 0.4020 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\textbf{Landmark alignment and bounding-box variability.} On all 202,599 aligned crops, facial landmarks exhibit very tight spatial dispersion: \code{lefteye\_\allowbreak{}x} $= 69.35 \pm 1.72\text{ px}$, \code{lefteye\_\allowbreak{}y} $= 111.20 \pm 1.13\text{ px}$, \code{righteye\_\allowbreak{}x} $= 107.64 \pm 1.69\text{ px}$, and \code{leftmouth\_\allowbreak{}y} $= 152.11 \pm 1.80\text{ px}$. Meanwhile, raw bounding boxes span highly variable scales (width $194.8 \pm 141.8\text{ px}$, area up to $2.03 \times 10^{7}\text{ px}^2$) and include 1 degenerate zero-size annotation. This finding directly justifies operating on the pre-aligned \code{img\_\allowbreak{}align\_\allowbreak{}celeba} images without an extra face-detection stage.
-
-\textbf{Class imbalance, split drift, and attribute correlations.} Across all 40 CelebA attributes (with the 17 most frequent and 17 rarest attributes shown in Figure~\ref{fig:eda_partitions_imbalance}b), positive prevalence spans nearly two orders of magnitude---from extremely rare attributes such as \code{Bald} (2.24\%, imbalance ratio 43.56:1) and \code{Mustache} (4.15\%) to near-balanced attributes such as \code{Smiling} (48.21\%, ratio 1.07:1) and \code{Attractive} (51.25\%) up to highly prevalent attributes such as \code{No\_\allowbreak{}Beard} (83.49\%). Cross-split analysis further reveals measurable prevalence shifts between official splits for several attributes (e.g., \code{Big\_\allowbreak{}Lips} varies by 17.38 percentage points across splits; \code{Male} drops from 41.94\% on train and 42.57\% on validation to 38.65\% on test, a 3.92-point shift). Finally, the pairwise $\phi$-correlation heatmap across 14 key attributes (Figure~\ref{fig:eda_corr}) highlights strong co-occurrence among gender-linked visual cues (\code{Male} correlates strongly with \code{No\_\allowbreak{}Beard}, \code{Wearing\_\allowbreak{}Lipstick}, and \code{Heavy\_\allowbreak{}Makeup}), anticipating potential shortcut cues during classification; Figure~\ref{fig:eda_samples} illustrates representative aligned portraits together with their active positive attributes.
-
-\begin{figure}[htbp]
-  \centering
-  \begin{subfigure}[b]{0.42\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{figures/eda_partitions.png}
-    \caption{Official partition counts ($N = 202{,}599$).}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[b]{0.55\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{figures/eda_attribute_imbalance.png}
-    \caption{Prevalence of 34 extreme attributes (17 highest, 17 lowest).}
-  \end{subfigure}
-  \caption[Official partition counts and 34-attribute class imbalance]{Full-dataset CelebA EDA from \code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}: (a) official train/validation/test split sizes and (b) positive-label prevalence for 34 of the 40 attributes (the 17 most frequent and 17 rarest; red bars indicate rare attributes with $<20\%$ positive labels).}
+  \includegraphics[width=0.59\textwidth,height=0.30\textheight,keepaspectratio]{figures/eda_partitions.png}
+  \caption{Official CelebA splits. The training, validation, and test splits contain 162,770, 19,867, and 19,962 images, respectively.}
   \label{fig:eda_partitions_imbalance}
 \end{figure}
 
-\begin{figure}[htbp]
+We kept the official splits (Figure~\ref{fig:eda_partitions_imbalance}) when sampling images
+for the experiments. The partition audit found no duplicate filenames or filename overlap
+between splits. All 202,599 image IDs matched across the partition, attribute, landmark,
+and bounding-box tables. One bounding box had a nonpositive dimension. The pipeline uses
+the supplied aligned crops, so it does not need those boxes.
+
+\subsection{Image properties}
+\label{subsec:eda_findings}
+
+All 500 sampled training images were readable $178 \times 218$ RGB crops. The full Kaggle
+landmark table also shows consistent alignment. For example, the left-eye coordinates had
+standard deviations of 1.72 pixels horizontally and 1.13 pixels vertically. This supports
+using the supplied crops with a common resize.
+
+\begin{figure}[H]
   \centering
-  \includegraphics[width=0.84\textwidth]{figures/eda_image_distributions.png}
-  \caption[Image dimension, file-size, and luminance distributions]{Distribution of image dimensions, aspect ratio, PNG file size, and luminance statistics over 500 deterministically sampled training images (\code{results/\allowbreak{}eda/\allowbreak{}image\_\allowbreak{}distributions.png}).}
+  \includegraphics[width=0.86\textwidth]{figures/eda_brightness.pdf}
+  \caption{Mean brightness of 500 sampled training images from the Hugging Face mirror. The dashed line marks the sample mean.}
   \label{fig:eda_image_dist}
 \end{figure}
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.72\textwidth]{figures/eda_attribute_correlations.png}
-  \caption[Pairwise $\phi$-correlation heatmap across 14 key CelebA attributes]{Pairwise $\phi$-correlation heatmap across 14 key CelebA attributes (\code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}, cell~32), highlighting strong co-occurrence among gender-associated facial cues.}
-  \label{fig:eda_corr}
-\end{figure}
+Despite the uniform image size, the per-image mean brightness ranges from 0.092 to 0.818
+on a 0--1 scale (Figure~\ref{fig:eda_image_dist}). The examples in
+Figure~\ref{fig:eda_samples} show some of this variation. The experiment uses the pretrained
+backbones' ImageNet normalization for all images.
 
-\begin{figure}[htbp]
+\subsection{Attribute frequency}
+
+Some CelebA labels describe common traits, while others appear in very few images.
+Across the full dataset, \code{Bald} is positive in 2.24\% of images and \code{Smiling}
+in 48.21\%. Figure~\ref{fig:eda_imbalance} puts that difference in the context of the
+other attributes.
+
+\begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/eda_sample_attributes.png}
-  \caption[Random aligned CelebA face crops with active binary attributes]{Eight randomly sampled aligned face crops ($178 \times 218$\,px) annotated with up to five active positive binary attributes (\code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}, cell~33).}
-  \label{fig:eda_samples}
+  \includegraphics[width=0.93\textwidth,height=0.35\textheight,keepaspectratio]{figures/eda_attribute_imbalance.png}
+  \caption{Positive-label rates for the 17 most frequent and 17 least frequent CelebA attributes.}
+  \label{fig:eda_imbalance}
 \end{figure}
 
 \clearpage
-\subsection{Target Attribute Selection and 28,000-Image Sampling Design}
+\subsection{Attribute co-occurrence}
+
+In Figure~\ref{fig:eda_corr}, \code{Male} is negatively
+associated with \code{No\_\allowbreak{}Beard}, \code{Wearing\_\allowbreak{}Lipstick}, and \code{Heavy\_\allowbreak{}Makeup}.
+Facial hair and makeup are therefore cues to look for when reviewing test errors. Identifying which cues the classifier actually uses would require a separate test.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.87\textwidth,height=0.42\textheight,keepaspectratio]{figures/eda_attribute_correlations.png}
+  \caption{Pairwise $\phi$ correlations for 14 CelebA attributes. Negative values indicate that two positive labels appear together less often than expected under independence.}
+  \label{fig:eda_corr}
+\end{figure}
+
+\clearpage
+\subsection{Target labels across the experimental splits}
 \label{subsec:sampling}
 
-Guided by our EDA findings, we selected three target attributes that test complementary visual scales and class-balance regimes:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{\code{Smiling}} (near-balanced, $\approx 48\%$ positive): localized, fine-grained facial expression around the mouth and cheeks with known annotation subjectivity.
-  \item \textbf{\code{Male}} (mildly imbalanced, $\approx 42\%$ train / $38\%$ test positive): holistic facial structure supported by strong global cues (hairline, facial hair, cosmetics).
-  \item \textbf{\code{Eyeglasses}} (strongly imbalanced, $\approx 6.5\%$ positive, $\approx 15{:}1$ negative-to-positive ratio): localized object attribute around the eyes that rigorously exposes the failure of raw accuracy on rare classes.
-\end{enumerate}
+We sampled 20,000 training, 4,000 validation, and 4,000 test images independently from the
+official partitions with seed 42. Figure~\ref{fig:eda_target_prevalence} compares the three
+targets across those samples.
 
-To balance statistical power with rapid, reproducible multi-backbone experimentation, \code{modules/\allowbreak{}vision/\allowbreak{}data/\allowbreak{}celeba.py} samples each official split independently using \code{seed = 42} to construct a 28,000-image manifest (\code{results/\allowbreak{}manifest.csv}): \textbf{20,000 train}, \textbf{4,000 validation}, and \textbf{4,000 test} images, deterministically sorted by \code{(partition, image\_\allowbreak{}id)} with labels mapped from $\{-1, 1\}$ to $\{0, 1\}$. As verified in Table~\ref{tab:subset_counts}, the sampled positive rates closely mirror the full-dataset prevalences, including the natural 4.40-percentage-point train-to-test drop in \code{Male} positive prevalence within the 28,000-image subset (42.55\% on train vs.\ 38.15\% on test, consistent with the 3.92-percentage-point validation-to-test shift on the full dataset).
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/eda_target_prevalence.pdf}
+  \caption{Positive-label rates in the 28,000-image experimental subset. All panels use the same scale.}
+  \label{fig:eda_target_prevalence}
+\end{figure}
+
+\code{Smiling} stays close to 50\% positive, while \code{Eyeglasses} stays below 7\%.
+The test split has only 249 positive eyeglasses examples. Ten additional misses would lower test recall by about four percentage points. \code{Male} is the most variable of the three targets.
+Its positive rate falls from 42.55\% in training to 38.15\% in testing, a drop of 4.40
+percentage points. A lower positive rate can reduce precision even when the true- and false-positive rates stay fixed. Table~\ref{tab:subset_counts} gives the counts behind the
+rates.
 
 \begin{table}[H]
   \centering
-  \caption[Target class distribution in the 28,000-image subset]{Class distribution of the three target attributes in the 28,000-image experimental subset (\code{results/\allowbreak{}eda/\allowbreak{}class\_\allowbreak{}counts.csv}, \code{seed = 42}).}
+  \caption{Target label counts in the experimental subset.}
   \label{tab:subset_counts}
   \small
   \begin{tabular}{@{}l r r r r r r r r r@{}}
@@ -528,7 +505,7 @@ Table~\ref{tab:main_results} compiles the validation F1-score, selected regulari
   \end{tabular}
 \end{table}
 
-\textbf{Validation-to-test generalization.} Validation selection transfers reliably to the unseen test split across all three tasks. On \code{Smiling}, validation and test F1 are nearly identical (0.7959 vs.\ 0.7962 for MobileNetV3 + LogReg). On \code{Male}, test F1 (0.9187) trails validation F1 (0.9329) by 1.42 percentage points, which is consistent with the natural test-split drop in male prevalence observed during EDA (Section~\ref{subsec:eda_findings}: 42.23\% on validation vs.\ 38.15\% on test, causing a lower positive-class precision under a fixed decision boundary). On \code{Eyeglasses}, test F1 (0.8065) is 2.20 points below validation F1 (0.8285), reflecting higher sampling variance over the small positive cohort ($n_{\text{pos}} = 270$ on validation and $249$ on test), where recall shifts from 0.7333 to 0.6948.
+\textbf{Validation-to-test generalization.} Validation selection transfers reliably to the unseen test split across all three tasks. On \code{Smiling}, validation and test F1 are nearly identical (0.7959 vs.\ 0.7962 for MobileNetV3 + LogReg). On \code{Male}, test F1 (0.9187) trails validation F1 (0.9329) by 1.42 percentage points, which is consistent with the natural test-split drop in male prevalence observed during EDA (Section~\ref{subsec:sampling}: 42.23\% on validation vs.\ 38.15\% on test, causing a lower positive-class precision under a fixed decision boundary). On \code{Eyeglasses}, test F1 (0.8065) is 2.20 points below validation F1 (0.8285), reflecting higher sampling variance over the small positive cohort ($n_{\text{pos}} = 270$ on validation and $249$ on test), where recall shifts from 0.7333 to 0.6948.
 
 \begin{figure}[htbp]
   \centering
