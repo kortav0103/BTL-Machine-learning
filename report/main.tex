@@ -12,11 +12,11 @@
 \usepackage{multirow}
 \usepackage{tabularx}
 \usepackage{array}
-\usepackage{longtable}
+\usepackage{longtable,pdflscape}
 \usepackage{float}
 \usepackage{caption}
 \usepackage{subcaption}
-\usepackage{setspace}
+\usepackage{setspace,etoolbox}
 \usepackage{fancyhdr}
 \usepackage{xcolor}
 \usepackage{enumitem}
@@ -54,7 +54,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small HCMUT --- Faculty of Computer Science and Engineering}
+\fancyhead[L]{\small HCMUT, Faculty of Computer Science and Engineering}
 \fancyhead[R]{\small Machine Learning (CO3117)}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -76,7 +76,7 @@
     \includegraphics[width=3.6cm]{figures/hcmut_logo.png}\\[1.0cm]
 
     {\fontsize{14}{17}\selectfont \textbf{MACHINE LEARNING (CO3117)}}\\[4pt]
-    {\fontsize{11.5}{14}\selectfont Semester I --- Academic Year 2026--2027}\\[0.5cm]
+    {\fontsize{11.5}{14}\selectfont Semester I, Academic Year 2026-2027}\\[0.5cm]
 
     \rule{\textwidth}{1.2pt}\\[0.45cm]
     {\fontsize{12.5}{15}\selectfont \textbf{ASSIGNMENT REPORT}}\\[0.35cm]
@@ -100,24 +100,21 @@
 \pagenumbering{roman}
 \setcounter{page}{1}
 
-\section*{Work Distribution and Contribution}
-\addcontentsline{toc}{section}{Work Distribution and Contribution}
-
-In accordance with the course assignment evaluation guidelines (Section~6), where each member's individual score is computed as $\text{Individual Grade} = \text{Group Grade} \times \text{Contribution Percentage (\%)}$, Table~\ref{tab:work_distribution} summarizes the verified contribution percentages across all three members of Group~4.
+\section*{Contribution}
+\addcontentsline{toc}{section}{Contribution}
 
 \begin{table}[H]
   \centering
-  \caption[Group member contribution percentages]{Individual contribution percentages for Group~4 members.}
+  \caption{Tasks and individual contributions for Group~4.}
   \label{tab:work_distribution}
   \small
-  \setlength{\tabcolsep}{10pt}
-  \begin{tabularx}{\textwidth}{@{}X c r@{}}
+  \begin{tabularx}{\textwidth}{@{}l c X c@{}}
     \toprule
-    \textbf{Member} & \textbf{Student ID} & \textbf{Contribution} \\
+    \textbf{Member} & \textbf{Student ID} & \textbf{Tasks} & \textbf{Contribution} \\
     \midrule
-    Lê Nguyên Khang & 2352470 & 100\% \\
-    Dương Đăng Khoa & 2352551 & 100\% \\
-    Lê Hữu Triều    & 2353219 & 100\% \\
+    Lê Nguyên Khang & 2352470 & Evaluate models, analyze results, and write the report & 100\% \\
+    Dương Đăng Khoa & 2352551 & Implement exploratory data analysis and feature extraction, and write the report & 100\% \\
+    Lê Hữu Triều & 2353219 & Implement data loading and training, and write the Jupyter notebook & 100\% \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -126,13 +123,31 @@ In accordance with the course assignment evaluation guidelines (Section~6), wher
 \section*{Abstract}
 \addcontentsline{toc}{section}{Abstract}
 
-This report presents a complete, reproducible Machine Learning pipeline for Task~3 (Image Data) of the Machine Learning (CO3117) course assignment, targeting binary facial-attribute classification on the CelebFaces Attributes (CelebA) dataset. Rather than training deep neural networks end-to-end, we follow the linear-probing paradigm by extracting fixed image representations from two pretrained convolutional neural networks---\textbf{ResNet-18} (512 dimensions) and \textbf{MobileNetV3-Large} (960 dimensions)---and training three classical models (\textbf{Majority baseline}, \textbf{Logistic Regression}, and \textbf{LinearSVC}) across three binary attributes spanning distinct class-balance regimes: \code{Smiling} (near-balanced, 49.43\% positive on test), \code{Male} (mildly imbalanced, 38.15\% positive), and \code{Eyeglasses} (strongly imbalanced, 6.23\% positive). Following full exploratory data analysis on all 202,599 CelebA images, experiments are conducted on a deterministic 28,000-image subset sampled independently from the official partitions (20,000 train / 4,000 validation / 4,000 test, \code{seed = 42}) with strict leakage prevention and validation-only tuning of the regularization parameter $C \in \{10^{-4}, 10^{-3}, 10^{-2}, 10^{-1}, 1, 10\}$. Across all 18 evaluated configurations, \textbf{MobileNetV3-Large} consistently outperforms \textbf{ResNet-18} on every attribute and classifier while extracting slightly faster on an NVIDIA RTX~A4000 GPU (13.11\,s vs.\ 14.06\,s). The best validation-selected configurations achieve test F1-scores of \textbf{0.8065} (\code{Eyeglasses}, ROC-AUC 0.9774), \textbf{0.9187} (\code{Male}, ROC-AUC 0.9844), and \textbf{0.7962} (\code{Smiling}, ROC-AUC 0.8781). Qualitative inspection of the most confident test errors reveals that remaining failures stem primarily from rimless/occluded glasses and class-imbalance threshold bias (\code{Eyeglasses}), gender-correlated hairstyle cues (\code{Male}), and annotation ambiguity around subtle smiles (\code{Smiling}).
+We study how well frozen ImageNet features support facial attribute classification
+on CelebA. An analysis of all 202,599 images shows that positive-label rates vary
+widely across attributes, which motivates selecting models by positive-class F1.
+On a 28,000-image sample drawn from the official splits, we compare logistic
+regression and a linear SVM on ResNet-18 and MobileNetV3-Large features, using a
+majority-class baseline for reference. The pilot focuses on \code{Eyeglasses},
+\code{Male}, and \code{Smiling}. MobileNetV3-Large improves test F1 in all six
+matched backbone comparisons, and its validation-selected probes achieve test F1
+of 0.8065, 0.9187, and 0.7962 on the three attributes, respectively. The expanded
+experiment covers all 40 attributes, with MobileNetV3-Large supplying the
+validation-selected learned probe for 36. Performance still varies substantially
+by attribute. For example, the selected \code{Eyeglasses} probe reaches 0.9774
+ROC-AUC but recovers 69.48\% of the positives at its decision threshold.
+Confusion matrices, test-image examples, and Grad-CAM overlays help explain
+individual predictions and show where the aggregate metrics leave questions open.
 
 \clearpage
+\begingroup
+\singlespacing
+\setlength{\parskip}{0pt}
+\makeatletter
+\patchcmd{\l@section}{1.0em \@plus\p@}{2pt}{}{\PackageError{report}{Could not adjust contents spacing}{}}
+\makeatother
 \tableofcontents
-\clearpage
-\listoffigures
-\listoftables
+\endgroup
 \clearpage
 
 % ==================== MAIN CONTENT ====================
@@ -143,452 +158,557 @@ This report presents a complete, reproducible Machine Learning pipeline for Task
 \section{Introduction and Problem Definition}
 \label{sec:intro}
 
-\subsection{Motivation and Problem Formulation}
-\label{subsec:problem_formulation}
+Several CelebA attributes can describe the same face. In Figure~\ref{fig:eda_samples}, a single crop can carry labels for expression, hair, and accessories. Given one aligned RGB crop, the task is to predict 40 binary annotations~\cite{liu2015celeba}. We fit a separate classifier for each attribute using a shared, frozen image representation. This setup tests whether features extracted once per image retain information about traits visible in different parts of the face.
 
-Automated recognition of facial attributes---such as facial expressions, demographic cues, and eyewear---supports practical computer vision applications including portrait retrieval, content moderation, face-verification indexing, and human--computer interaction. Raw facial images, however, reside in high-dimensional pixel spaces (e.g., $178 \times 218 \times 3 = 116{,}412$ values per image in CelebA) where direct classical classification is ineffective due to variations in illumination, pose, background clutter, and alignment.
+We compare ResNet-18 and MobileNetV3-Large under the same two linear classifiers, logistic regression and a linear SVM. A majority-class baseline measures how much accuracy each task allows through label frequency alone. The completed experiments use 28,000 images and focus on \code{Smiling}, \code{Male}, and \code{Eyeglasses}. They cover a near-balanced expression label, an annotation associated with several appearance cues, and a rare accessory label. Section~\ref{sec:eda} examines all 40 labels, with one positive image example per label in Appendix~\ref{app:eda}. Appendix~\ref{app:supplementary} reports the expanded 40-attribute results.
 
-A widely adopted and computationally efficient Machine Learning strategy for image data is \emph{transfer learning via frozen pretrained feature extraction}: a deep Convolutional Neural Network (CNN) pretrained on ImageNet~\cite{deng2009imagenet} transforms each image into a compact, semantically rich embedding vector, which is then stored to disk and used as input to lightweight classical classifiers.
-
-Formally, let $\mathcal{D} = \{(I_i, y_i^{(t)})\}_{i=1}^{N}$ denote a set of aligned RGB face images $I_i \in \mathbb{R}^{3 \times H \times W}$ paired with binary attribute labels $y_i^{(t)} \in \{0, 1\}$ for each target attribute $t \in \{\text{\code{Smiling}}, \text{\code{Male}}, \text{\code{Eyeglasses}}\}$. Given a frozen pretrained feature extractor $\phi_b : \mathbb{R}^{3 \times 224 \times 224} \to \mathbb{R}^{d_b}$ indexed by backbone $b \in \{\text{ResNet-18}, \text{MobileNetV3-Large}\}$ and a deterministic image transform $T(\cdot)$, each image is mapped to a feature vector $\mathbf{x}_i = \phi_b(T(I_i)) \in \mathbb{R}^{d_b}$. For each target attribute $t$ independently, our objective is to learn a classical binary classifier $g_{\theta}^{(t)} : \mathbb{R}^{d_b} \to \{0, 1\}$ (together with a continuous positive-class score $s_{\theta}^{(t)}(\mathbf{x}_i) \in \mathbb{R}$) by minimizing a regularized empirical loss on the training split $\mathcal{D}_{\text{train}}$, selecting hyperparameters solely on the validation split $\mathcal{D}_{\text{val}}$, and reporting final generalization performance on the held-out test split $\mathcal{D}_{\text{test}}$.
-
-\subsection{Project Objectives and Scope}
-\label{subsec:objectives}
-
-Aligned with \textbf{Task~3 (Machine Learning with Image Data)} of the Machine Learning (CO3117) course assignment, this project pursues four concrete objectives:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{Exploratory Data Analysis (EDA)}: Audit the structural integrity, image properties, official splits, facial landmarks, bounding boxes, and 40-attribute distributions of the CelebA dataset~\cite{liu2015celeba} before modeling.
-  \item \textbf{Modular Feature-Extraction Pipeline}: Build a configuration-driven Python pipeline that preprocesses images, extracts embeddings from multiple pretrained CNN backbones, and serializes row-aligned features to \code{.npy}/\code{.npz} files.
-  \item \textbf{Controlled Model Comparison}: Train and compare two classical linear classifiers (\code{LogisticRegression} and \code{LinearSVC}) against a \code{Majority} baseline across both backbones and three attributes with distinct class-balance characteristics, under strict data-leakage controls.
-  \item \textbf{Quantitative and Qualitative Analysis}: Evaluate all 18 configurations with imbalance-aware metrics (\code{F1-score}, \code{Balanced Accuracy}, and Receiver Operating Characteristic Area Under the Curve, \code{ROC-AUC}), inspect regularization sensitivity, and analyze high-confidence test errors visually.
-\end{enumerate}
-
-\textbf{Scope boundaries.} Each target attribute is modeled as an independent binary classification task rather than a joint 40-attribute multi-label problem. All experiments use a deterministic 28,000-image subset sampled from CelebA's official splits with \code{seed = 42}, and backbones remain frozen (no end-to-end deep fine-tuning is performed in this study). While the codebase also exposes \code{resnet50} as a configurable extractor option, all executed experiments and reported results cover \code{resnet18} and \code{mobilenet\_\allowbreak{}v3\_\allowbreak{}large} exclusively.
-
-\subsection{Report Organization}
-\label{subsec:organization}
-
-The remainder of this report is organized as follows. Section~\ref{sec:eda} describes the CelebA dataset, data sources, integrity audits, exploratory findings, and the 28,000-image sampling design. Section~\ref{sec:methodology} details the end-to-end pipeline architecture, preprocessing rationale, feature extraction, classifier formulations, and leakage-prevention safeguards. Section~\ref{sec:setup} specifies the experimental matrix, hardware/software environment, and evaluation metrics. Section~\ref{sec:results} presents the quantitative comparison across all 18 configurations, hyperparameter sensitivity curves, backbone/classifier analyses, confusion matrices, and qualitative error inspection. Section~\ref{sec:discussion} synthesizes key findings, discusses limitations and future work, and concludes the study. Appendices~\ref{app:repo} and~\ref{app:tuning} provide repository reproducibility instructions and full validation tuning tables.
-
-% --------------------------------------------------
-\section{Dataset Description and Exploratory Data Analysis}
-\label{sec:eda}
-
-\subsection{CelebA Dataset Overview and Data Sources}
-\label{subsec:dataset_overview}
-
-The \textbf{CelebFaces Attributes (CelebA)} dataset~\cite{liu2015celeba} is a large-scale facial-attribute benchmark comprising \textbf{202,599} celebrity face images annotated with 40 binary attributes (encoded as $\{-1, +1\}$), 5 facial landmark coordinates (left eye, right eye, nose, left mouth corner, right mouth corner), raw-image face bounding boxes, and an official three-way evaluation partition (\code{0 = train}, \code{1 = validation}, \code{2 = test}).
-
-\textbf{Transparency regarding dual data sources.} Two public distributions of CelebA were used at different stages of the project, and their exact relationship is recorded here for reproducibility:
-\begin{itemize}[leftmargin=18pt, itemsep=2pt]
-  \item \textbf{Full-dataset EDA (\code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}, cells~1--33, plus \code{run\_\allowbreak{}eda()} in cell~35)}: Performed on the original Kaggle release~\cite{celeba_kaggle}, which includes aligned JPEG crops (\code{img\_\allowbreak{}align\_\allowbreak{}celeba}, mean file size $6.87\text{ KiB}$), raw bounding boxes, aligned landmarks, all 40 attributes, and the official partition table across all 202,599 entries.
-  \item \textbf{GPU classification pipeline (\code{scripts/\allowbreak{}download\_\allowbreak{}celeba.py}, \code{results/\allowbreak{}})}: To enable non-interactive downloads on remote GPU instances without Kaggle API credentials, the experiment runner fetches the public Hugging Face mirror \code{flwrlabs/\allowbreak{}celeba}~\cite{celeba_hf_mirror}. This mirror preserves the identical official splits, aligned $178 \times 218$ RGB face crops, and all 40 binary attributes, but exports images as lossless \code{.png} files (mean file size $56.43\text{ KiB}$ on a 500-image training scan), renumbers \code{image\_\allowbreak{}id} sequentially by shard, and omits landmark and bounding-box tables.
-\end{itemize}
-
-\subsection{Data Integrity Checks and Official Partitioning}
-\label{subsec:integrity}
-
-Prior to feature extraction, dedicated EDA modules (\code{modules/\allowbreak{}vision/\allowbreak{}eda/\allowbreak{}}) audited all five CelebA components on the full 202,599-image dataset. Table~\ref{tab:eda_integrity} summarizes the verification counts.
-
-\begin{table}[H]
+\begin{figure}[H]
   \centering
-  \caption[Data integrity audit across all CelebA tables]{Data integrity audit across all CelebA tables (full dataset, $N = 202{,}599$) and a 500-image sample scan from \code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}.}
-  \label{tab:eda_integrity}
-  \small
-  \begin{tabularx}{\textwidth}{@{}l r r Y@{}}
-    \toprule
-    \textbf{Component} & \textbf{Rows / Files} & \textbf{Issues Found} & \textbf{Verified Integrity Details} \\
-    \midrule
-    Official Partitions & 202,599 & 0 & 0 missing IDs/codes, 0 duplicates, 0 filename overlaps across train/val/test. \\
-    40 Binary Attributes & 202,599 & 0 & 0 missing, 0 invalid numeric, 0 non-binary values outside $\{-1, 1\}$; 100\% ID match with partitions. \\
-    5 Facial Landmarks & 202,599 & 0 & 0 missing/invalid/negative coordinates across all 10 columns; 100\% ID match. \\
-    Face Bounding Boxes & 202,599 & 1 & 1 row with non-positive box dimension (\code{width}/\code{height = 0}); 0 missing or duplicate IDs. \\
-    Aligned Images (scan) & 500 & 0 & 500/500 readable, 0 non-RGB images, 1 distinct resolution ($178 \times 218\text{ px}$). \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-The official CelebA partition divides the 202,599 images into \textbf{162,770 training} (80.34\%), \textbf{19,867 validation} (9.81\%), and \textbf{19,962 test} (9.85\%) samples with zero filename overlap (Figure~\ref{fig:eda_partitions_imbalance}a). Adopting CelebA's official partition rather than a random re-split is methodologically critical because the official splits separate celebrity identities across partitions, preventing identity memorization from inflating test scores.
-
-\subsection{Exploratory Analysis of Images, Landmarks, and Attributes}
-\label{subsec:eda_findings}
-
-\textbf{Image resolution and photometry.} Table~\ref{tab:image_summary} reports descriptive statistics for 500 deterministically sampled training images from the classification run (\code{results/\allowbreak{}eda/\allowbreak{}image\_\allowbreak{}summary.csv}), and Figure~\ref{fig:eda_image_dist} illustrates their distributions. Every inspected image is an exact $178 \times 218$ RGB portrait (aspect ratio $0.8165$, zero variance). In contrast, image luminance varies widely across the dataset: mean brightness spans $0.092$ to $0.818$ (mean $0.448 \pm 0.139$), with slightly higher red-channel intensity ($0.505$) than green ($0.429$) and blue ($0.390$), reflecting warm skin-tone dominance. These wide photometric variations motivate channel-wise normalization prior to CNN inference.
-
-\begin{table}[H]
-  \centering
-  \caption[Descriptive statistics of 500 sampled training images]{Descriptive statistics of 500 deterministically sampled training images (\code{seed = 42}, \code{results/\allowbreak{}eda/\allowbreak{}image\_\allowbreak{}summary.csv}; pixel intensities normalized to $[0, 1]$).}
-  \label{tab:image_summary}
-  \small
-  \begin{tabular}{@{}l r r r r r r r@{}}
-    \toprule
-    \textbf{Metric} & \textbf{Mean} & \textbf{Std} & \textbf{Min} & \textbf{25\%} & \textbf{50\%} & \textbf{75\%} & \textbf{Max} \\
-    \midrule
-    Width (px)        & 178.00 & 0.00  & 178.00 & 178.00 & 178.00 & 178.00 & 178.00 \\
-    Height (px)       & 218.00 & 0.00  & 218.00 & 218.00 & 218.00 & 218.00 & 218.00 \\
-    Aspect Ratio      & 0.8165 & 0.0000 & 0.8165 & 0.8165 & 0.8165 & 0.8165 & 0.8165 \\
-    File Size (KiB, PNG) & 56.43 & 10.21 & 28.23 & 49.47 & 56.33 & 62.92 & 88.83 \\
-    Red Mean          & 0.5050 & 0.1469 & 0.1200 & 0.3874 & 0.5122 & 0.6109 & 0.8816 \\
-    Green Mean        & 0.4294 & 0.1404 & 0.0809 & 0.3210 & 0.4308 & 0.5339 & 0.8017 \\
-    Blue Mean         & 0.3902 & 0.1436 & 0.0498 & 0.2813 & 0.3910 & 0.4881 & 0.7565 \\
-    Brightness Mean   & 0.4475 & 0.1392 & 0.0919 & 0.3375 & 0.4464 & 0.5469 & 0.8181 \\
-    Brightness Std    & 0.2500 & 0.0555 & 0.0951 & 0.2103 & 0.2495 & 0.2894 & 0.4020 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\textbf{Landmark alignment and bounding-box variability.} On all 202,599 aligned crops, facial landmarks exhibit very tight spatial dispersion: \code{lefteye\_\allowbreak{}x} $= 69.35 \pm 1.72\text{ px}$, \code{lefteye\_\allowbreak{}y} $= 111.20 \pm 1.13\text{ px}$, \code{righteye\_\allowbreak{}x} $= 107.64 \pm 1.69\text{ px}$, and \code{leftmouth\_\allowbreak{}y} $= 152.11 \pm 1.80\text{ px}$. Meanwhile, raw bounding boxes span highly variable scales (width $194.8 \pm 141.8\text{ px}$, area up to $2.03 \times 10^{7}\text{ px}^2$) and include 1 degenerate zero-size annotation. This finding directly justifies operating on the pre-aligned \code{img\_\allowbreak{}align\_\allowbreak{}celeba} images without an extra face-detection stage.
-
-\textbf{Class imbalance, split drift, and attribute correlations.} Across all 40 CelebA attributes (with the 17 most frequent and 17 rarest attributes shown in Figure~\ref{fig:eda_partitions_imbalance}b), positive prevalence spans nearly two orders of magnitude---from extremely rare attributes such as \code{Bald} (2.24\%, imbalance ratio 43.56:1) and \code{Mustache} (4.15\%) to near-balanced attributes such as \code{Smiling} (48.21\%, ratio 1.07:1) and \code{Attractive} (51.25\%) up to highly prevalent attributes such as \code{No\_\allowbreak{}Beard} (83.49\%). Cross-split analysis further reveals measurable prevalence shifts between official splits for several attributes (e.g., \code{Big\_\allowbreak{}Lips} varies by 17.38 percentage points across splits; \code{Male} drops from 41.94\% on train and 42.57\% on validation to 38.65\% on test, a 3.92-point shift). Finally, the pairwise $\phi$-correlation heatmap across 14 key attributes (Figure~\ref{fig:eda_corr}) highlights strong co-occurrence among gender-linked visual cues (\code{Male} correlates strongly with \code{No\_\allowbreak{}Beard}, \code{Wearing\_\allowbreak{}Lipstick}, and \code{Heavy\_\allowbreak{}Makeup}), anticipating potential shortcut cues during classification; Figure~\ref{fig:eda_samples} illustrates representative aligned portraits together with their active positive attributes.
-
-\begin{figure}[htbp]
-  \centering
-  \begin{subfigure}[b]{0.42\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{figures/eda_partitions.png}
-    \caption{Official partition counts ($N = 202{,}599$).}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[b]{0.55\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{figures/eda_attribute_imbalance.png}
-    \caption{Prevalence of 34 extreme attributes (17 highest, 17 lowest).}
-  \end{subfigure}
-  \caption[Official partition counts and 34-attribute class imbalance]{Full-dataset CelebA EDA from \code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}: (a) official train/validation/test split sizes and (b) positive-label prevalence for 34 of the 40 attributes (the 17 most frequent and 17 rarest; red bars indicate rare attributes with $<20\%$ positive labels).}
-  \label{fig:eda_partitions_imbalance}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.84\textwidth]{figures/eda_image_distributions.png}
-  \caption[Image dimension, file-size, and luminance distributions]{Distribution of image dimensions, aspect ratio, PNG file size, and luminance statistics over 500 deterministically sampled training images (\code{results/\allowbreak{}eda/\allowbreak{}image\_\allowbreak{}distributions.png}).}
-  \label{fig:eda_image_dist}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.72\textwidth]{figures/eda_attribute_correlations.png}
-  \caption[Pairwise $\phi$-correlation heatmap across 14 key CelebA attributes]{Pairwise $\phi$-correlation heatmap across 14 key CelebA attributes (\code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}, cell~32), highlighting strong co-occurrence among gender-associated facial cues.}
-  \label{fig:eda_corr}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.92\textwidth]{figures/eda_sample_attributes.png}
-  \caption[Random aligned CelebA face crops with active binary attributes]{Eight randomly sampled aligned face crops ($178 \times 218$\,px) annotated with up to five active positive binary attributes (\code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}, cell~33).}
+  \includegraphics[width=0.92\textwidth,height=0.36\textheight,keepaspectratio]{figures/eda_sample_attributes.png}
+  \caption{Eight aligned training crops from the dataset. Each image shows up to five positive dataset labels.}
   \label{fig:eda_samples}
 \end{figure}
 
+% --------------------------------------------------
 \clearpage
-\subsection{Target Attribute Selection and 28,000-Image Sampling Design}
+\section{Dataset Description and Exploratory Data Analysis}
+\label{sec:eda}
+
+\subsection{Data sources and official splits}
+\label{subsec:dataset_overview}
+\label{subsec:integrity}
+
+CelebA contains 202,599 aligned face crops with 40 binary annotations per image. We draw the experimental images from the \code{flwrlabs/\allowbreak{}celeba} dataset checkpoint from Hugging Face~\cite{celeba_dataset}. We use the official annotation tables to measure label frequencies across the full dataset. These frequencies provide a reference for the smaller experimental sample.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.59\textwidth,height=0.30\textheight,keepaspectratio]{figures/eda_partitions.pdf}
+  \caption{Official CelebA splits. The training, validation, and test splits contain 162,770, 19,867, and 19,962 images, respectively.}
+  \label{fig:eda_partitions_imbalance}
+\end{figure}
+
+The official training partition contains about four fifths of the images (Figure~\ref{fig:eda_partitions_imbalance}). We sample within each partition to keep every image in its original split.
+
+\subsection{Image properties}
+\label{subsec:eda_findings}
+
+All 500 sampled training images were readable $178 \times 218$ RGB crops. We resized the supplied crops to a common input size for both backbones.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/eda_brightness.pdf}
+  \caption{Mean brightness of 500 sampled training images from the dataset. The dashed line marks the sample mean.}
+  \label{fig:eda_image_dist}
+\end{figure}
+
+The crops share the same dimensions, but their average pixel intensities span 0.092 to 0.818 on a 0-1 scale (Figure~\ref{fig:eda_image_dist}). Since this statistic averages the entire crop, its variation can come from both the face and the surrounding pixels. We apply the same ImageNet normalization to each crop before feature extraction.
+
+\subsection{Attribute frequency}
+
+Label prevalence determines how far accuracy alone can overstate detection performance. Only 2.24\% of images are labeled \code{Bald}, so an always-negative predictor reaches 97.76\% accuracy with zero positive recall. The same rule reaches 51.79\% accuracy for \code{Smiling}. Figure~\ref{fig:eda_imbalance} puts these two cases in the context of all 40 labels. We report positive-class F1 alongside accuracy to account for both missed positives and false positives. Appendix~\ref{app:eda} gives the full counts.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{figures/eda_all_attributes.pdf}
+  \caption{Positive-label rates for all 40 attributes across 202,599 CelebA images. Gold bars mark attributes that are positive in fewer than 10\% of images.}
+  \label{fig:eda_imbalance}
+\end{figure}
+
+\clearpage
+\subsection{Attribute co-occurrence}
+
+The makeup labels in Figure~\ref{fig:eda_corr} often describe the same images. \code{Wearing Lipstick} and \code{Heavy Makeup} have a $\phi$ correlation of 0.80, and both are negatively associated with \code{Male} ($-0.79$ and $-0.67$, respectively). Because the makeup labels often occur together, an error pattern associated with one may also reflect the other. The negative association between \code{Male} and \code{No Beard} ($\phi=-0.52$) also motivates comparing errors by facial-hair annotation within the same true class.
+
+\code{Smiling} and \code{Eyeglasses} have a much smaller association ($\phi=-0.04$). The heatmap measures pairwise relationships between annotations. Determining which visual cues contribute to an individual prediction would require a separate test.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.87\textwidth,height=0.42\textheight,keepaspectratio]{figures/eda_attribute_correlations.pdf}
+  \caption{Pairwise $\phi$ correlations for 14 CelebA attributes. Cell labels give signed values and color shows their magnitude. Negative values indicate that the two positive labels appear together less often than expected under independence.}
+  \label{fig:eda_corr}
+\end{figure}
+
+\clearpage
+\subsection{Class balance by split}
 \label{subsec:sampling}
 
-Guided by our EDA findings, we selected three target attributes that test complementary visual scales and class-balance regimes:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{\code{Smiling}} (near-balanced, $\approx 48\%$ positive): localized, fine-grained facial expression around the mouth and cheeks with known annotation subjectivity.
-  \item \textbf{\code{Male}} (mildly imbalanced, $\approx 42\%$ train / $38\%$ test positive): holistic facial structure supported by strong global cues (hairline, facial hair, cosmetics).
-  \item \textbf{\code{Eyeglasses}} (strongly imbalanced, $\approx 6.5\%$ positive, $\approx 15{:}1$ negative-to-positive ratio): localized object attribute around the eyes that rigorously exposes the failure of raw accuracy on rare classes.
-\end{enumerate}
-
-To balance statistical power with rapid, reproducible multi-backbone experimentation, \code{modules/\allowbreak{}vision/\allowbreak{}data/\allowbreak{}celeba.py} samples each official split independently using \code{seed = 42} to construct a 28,000-image manifest (\code{results/\allowbreak{}manifest.csv}): \textbf{20,000 train}, \textbf{4,000 validation}, and \textbf{4,000 test} images, deterministically sorted by \code{(partition, image\_\allowbreak{}id)} with labels mapped from $\{-1, 1\}$ to $\{0, 1\}$. As verified in Table~\ref{tab:subset_counts}, the sampled positive rates closely mirror the full-dataset prevalences, including the natural 4.40-percentage-point train-to-test drop in \code{Male} positive prevalence within the 28,000-image subset (42.55\% on train vs.\ 38.15\% on test, consistent with the 3.92-percentage-point validation-to-test shift on the full dataset).
+The official partitions differ in label prevalence, which changes the accuracy of a fixed prediction rule. For \code{Big\_Lips}, the positive rate rises from 24.09\% in training to 32.70\% in testing. An always-negative classifier would therefore lose 8.61 percentage points in accuracy without changing its rule. For \code{Male}, the positive rate falls from 41.94\% to 38.65\%. Tables~\ref{tab:subset_counts} and~\ref{tab:subset_counts_second} give counts before we draw the experimental subsets of 20,000 training, 4,000 validation, and 4,000 test images with seed 42.
 
 \begin{table}[H]
   \centering
-  \caption[Target class distribution in the 28,000-image subset]{Class distribution of the three target attributes in the 28,000-image experimental subset (\code{results/\allowbreak{}eda/\allowbreak{}class\_\allowbreak{}counts.csv}, \code{seed = 42}).}
-  \label{tab:subset_counts}
   \small
-  \begin{tabular}{@{}l r r r r r r r r r@{}}
+  \caption{Counts by official CelebA split for attributes 1-20.}
+  \label{tab:subset_counts}
+  \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    & \multicolumn{3}{c}{\textbf{Train ($n = 20{,}000$)}} & \multicolumn{3}{c}{\textbf{Validation ($n = 4{,}000$)}} & \multicolumn{3}{c}{\textbf{Test ($n = 4{,}000$)}} \\
-    \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
-    \textbf{Target} & \textbf{Neg} & \textbf{Pos} & \textbf{Pos \%} & \textbf{Neg} & \textbf{Pos} & \textbf{Pos \%} & \textbf{Neg} & \textbf{Pos} & \textbf{Pos \%} \\
+    & \multicolumn{2}{c}{\bfseries\boldmath Train ($n=162{,}770$)} & \multicolumn{2}{c}{\bfseries\boldmath Validation ($n=19{,}867$)} & \multicolumn{2}{c}{\bfseries\boldmath Test ($n=19{,}962$)} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    \textbf{Attribute} & \textbf{Positive} & \textbf{Negative} & \textbf{Positive} & \textbf{Negative} & \textbf{Positive} & \textbf{Negative} \\
     \midrule
-    \code{Eyeglasses} & 18,701 & 1,299 & 6.50\%  & 3,730 & 270   & 6.75\%  & 3,751 & 249   & 6.23\% \\
-    \code{Male}       & 11,491 & 8,509 & 42.55\% & 2,311 & 1,689 & 42.23\% & 2,474 & 1,526 & 38.15\% \\
-    \code{Smiling}    & 10,466 & 9,534 & 47.67\% & 2,087 & 1,913 & 47.83\% & 2,023 & 1,977 & 49.43\% \\
+    5 o Clock Shadow & 18,177 & 144,593 & 2,345 & 17,522 & 1,994 & 17,968 \\
+    Arched Eyebrows & 43,278 & 119,492 & 5,134 & 14,733 & 5,678 & 14,284 \\
+    Attractive & 83,603 & 79,167 & 10,332 & 9,535 & 9,898 & 10,064 \\
+    Bags Under Eyes & 33,280 & 129,490 & 4,121 & 15,746 & 4,045 & 15,917 \\
+    Bald & 3,713 & 159,057 & 411 & 19,456 & 423 & 19,539 \\
+    Bangs & 24,685 & 138,085 & 2,915 & 16,952 & 3,109 & 16,853 \\
+    Big Lips & 39,213 & 123,557 & 3,044 & 16,823 & 6,528 & 13,434 \\
+    Big Nose & 38,341 & 124,429 & 4,943 & 14,924 & 4,232 & 15,730 \\
+    Black Hair & 38,906 & 123,864 & 4,144 & 15,723 & 5,422 & 14,540 \\
+    Blond Hair & 24,267 & 138,503 & 3,056 & 16,811 & 2,660 & 17,302 \\
+    Blurry & 8,362 & 154,408 & 940 & 18,927 & 1,010 & 18,952 \\
+    Brown Hair & 33,192 & 129,578 & 4,793 & 15,074 & 3,587 & 16,375 \\
+    Bushy Eyebrows & 23,386 & 139,384 & 2,831 & 17,036 & 2,586 & 17,376 \\
+    Chubby & 9,389 & 153,381 & 1,216 & 18,651 & 1,058 & 18,904 \\
+    Double Chin & 7,571 & 155,199 & 975 & 18,892 & 913 & 19,049 \\
+    Eyeglasses & 10,521 & 152,249 & 1,383 & 18,484 & 1,289 & 18,673 \\
+    Goatee & 10,337 & 152,433 & 1,464 & 18,403 & 915 & 19,047 \\
+    Gray Hair & 6,896 & 155,874 & 967 & 18,900 & 636 & 19,326 \\
+    Heavy Makeup & 62,555 & 100,215 & 7,751 & 12,116 & 8,084 & 11,878 \\
+    High Cheekbones & 73,645 & 89,125 & 8,926 & 10,941 & 9,618 & 10,344 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-% --------------------------------------------------
-\section{Methodology and Machine Learning Pipeline}
+\clearpage
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Counts by official CelebA split for attributes 21-40.}
+  \label{tab:subset_counts_second}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{\bfseries\boldmath Train ($n=162{,}770$)} & \multicolumn{2}{c}{\bfseries\boldmath Validation ($n=19{,}867$)} & \multicolumn{2}{c}{\bfseries\boldmath Test ($n=19{,}962$)} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    \textbf{Attribute} & \textbf{Positive} & \textbf{Negative} & \textbf{Positive} & \textbf{Negative} & \textbf{Positive} & \textbf{Negative} \\
+    \midrule
+    Male & 68,261 & 94,509 & 8,458 & 11,409 & 7,715 & 12,247 \\
+    Mouth Slightly Open & 78,486 & 84,284 & 9,573 & 10,294 & 9,883 & 10,079 \\
+    Mustache & 6,642 & 156,128 & 1,003 & 18,864 & 772 & 19,190 \\
+    Narrow Eyes & 18,869 & 143,901 & 1,492 & 18,375 & 2,968 & 16,994 \\
+    No Beard & 135,779 & 26,991 & 16,338 & 3,529 & 17,041 & 2,921 \\
+    Oval Face & 46,101 & 116,669 & 5,565 & 14,302 & 5,901 & 14,061 \\
+    Pale Skin & 7,005 & 155,765 & 856 & 19,011 & 840 & 19,122 \\
+    Pointy Nose & 44,846 & 117,924 & 5,660 & 14,207 & 5,704 & 14,258 \\
+    Receding Hairline & 13,040 & 149,730 & 1,429 & 18,438 & 1,694 & 18,268 \\
+    Rosy Cheeks & 10,525 & 152,245 & 1,358 & 18,509 & 1,432 & 18,530 \\
+    Sideburns & 9,156 & 153,614 & 1,367 & 18,500 & 926 & 19,036 \\
+    Smiling & 78,080 & 84,690 & 9,602 & 10,265 & 9,987 & 9,975 \\
+    Straight Hair & 33,947 & 128,823 & 4,085 & 15,782 & 4,190 & 15,772 \\
+    Wavy Hair & 51,982 & 110,788 & 5,495 & 14,372 & 7,267 & 12,695 \\
+    Wearing Earrings & 30,362 & 132,408 & 3,789 & 16,078 & 4,125 & 15,837 \\
+    Wearing Hat & 8,039 & 154,731 & 940 & 18,927 & 839 & 19,123 \\
+    Wearing Lipstick & 76,437 & 86,333 & 8,860 & 11,007 & 10,418 & 9,544 \\
+    Wearing Necklace & 19,764 & 143,006 & 2,396 & 17,471 & 2,753 & 17,209 \\
+    Wearing Necktie & 11,890 & 150,880 & 1,443 & 18,424 & 1,399 & 18,563 \\
+    Young & 126,788 & 35,982 & 14,832 & 5,035 & 15,114 & 4,848 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
+\section{Methodology}
 \label{sec:methodology}
 
-\subsection{End-to-End Pipeline Architecture}
+\subsection{Training pipeline}
 \label{subsec:pipeline_arch}
 
-The system is implemented as a modular, configuration-driven Python package under \code{modules/\allowbreak{}vision/\allowbreak{}} orchestrated by \code{modules/\allowbreak{}vision/\allowbreak{}run.py} and parameterized via JSON (\code{configs/\allowbreak{}vision/\allowbreak{}celeba.json}). Figure~\ref{fig:pipeline_diagram} depicts the eight-stage workflow from raw CelebA files to final multi-model evaluation and prediction galleries. Every stage enforces strict row-order alignment against \code{manifest.csv} so that extracted feature matrices can be cached once per backbone and reused cleanly across all targets and classifiers.
+We use linear probing to test which facial attributes are accessible in a frozen
+ImageNet representation. For image $i$, backbone $b$ maps the preprocessed crop to
+an embedding $\mathbf{z}^{(b)}_i$. The probe for attribute $a$ is trained on pairs
+$(\mathbf{z}^{(b)}_i,y_{i,a})$, where $y_{i,a}$ is that image's annotation.
+All probes for a given backbone use the same embedding for an image. Consequently,
+the encoder cannot adapt to any individual attribute, and a probe's score measures
+how well the attribute can be recovered by a linear readout of those fixed features.
+
+Figure~\ref{fig:pipeline_diagram} separates image encoding from probe fitting.
+Using the same images, preprocessing, and classifier family for both backbones
+helps attribute performance differences to the choice of representation under this
+protocol. The experimental setup specifies how we fit and select the probes.
 
 \begin{figure}[H]
   \centering
   \begin{tikzpicture}[
-    node distance=0.50cm and 0.35cm,
-    box/.style={
-      rectangle, rounded corners=3pt, draw=hcmutblue!85!black, thick,
-      fill=lightgraybg, align=center, font=\footnotesize,
-      minimum height=2.15cm, text width=2.60cm, inner sep=4pt
-    },
-    arrow/.style={-{Stealth[length=2.4mm]}, thick, color=hcmutblue!85!black}
+    node distance=5mm and 7mm,
+    stage/.style={draw=hcmutblue!75!black, fill=lightgraybg, rounded corners=2pt,
+      align=center, font=\small, inner xsep=6pt, minimum height=10mm},
+    arrow/.style={-{Stealth[length=2mm]}, draw=hcmutblue!75!black}
   ]
-    % Row 1
-    \node[box] (data) {\textbf{1. Data Prep}\\Official splits\\20k / 4k / 4k\\(\code{seed=42})};
-    \node[box, right=of data] (prep) {\textbf{2. Preprocessing}\\Resize $224{\times}224$\\ToTensor\\ImageNet Norm};
-    \node[box, right=of prep] (feat) {\textbf{3. Frozen CNN}\\ResNet-18 (512d)\\MobileNetV3 (960d)\\\code{eval()}, \code{no\_\allowbreak{}grad}};
-    \node[box, right=of feat] (store) {\textbf{4. Feature Cache}\\Save \code{.npz}/\code{.npy}\\+ JSON metadata\\row-aligned IDs};
-
-    % Row 2
-    \node[box, below=0.85cm of store] (train) {\textbf{5. Train \& Tune}\\Pipeline: Scaler\\LogReg / LinSVM\\+ Majority base\\Select $C$ on Val F1};
-    \node[box, left=of train] (eval) {\textbf{6. Test Eval}\\Single-pass Test\\Acc, Bal.Acc, F1,\\ROC-AUC, CM};
-    \node[box, left=of eval] (art) {\textbf{7. Artifacts}\\Save \code{run.json},\\\code{model.joblib},\\{\scriptsize\code{predictions.csv}}};
-    \node[box, left=of art] (comp) {\textbf{8. Analysis}\\Comparison plots,\\Confusion best,\\Error galleries};
-
-    \draw[arrow] (data) -- (prep);
-    \draw[arrow] (prep) -- (feat);
-    \draw[arrow] (feat) -- (store);
-    \draw[arrow] (store) -- (train);
-    \draw[arrow] (train) -- (eval);
-    \draw[arrow] (eval) -- (art);
-    \draw[arrow] (art) -- (comp);
+    \node[stage] (image) {RGB crop};
+    \node[stage, right=of image] (prep) {Resize and normalize};
+    \node[stage, right=of prep] (cnn) {Frozen CNN};
+    \node[stage, right=of cnn] (embedding) {Embedding};
+    \node[stage, below=of embedding] (fit) {Fit on train};
+    \node[stage, left=of fit] (select) {Select on validation};
+    \node[stage, left=of select] (test) {Evaluate on test};
+    \draw[arrow] (image) -- (prep);
+    \draw[arrow] (prep) -- (cnn);
+    \draw[arrow] (cnn) -- (embedding);
+    \draw[arrow] (embedding) -- (fit);
+    \draw[arrow] (fit) -- (select);
+    \draw[arrow] (select) -- (test);
   \end{tikzpicture}
-  \caption[End-to-end modular vision classification pipeline]{End-to-end modular vision classification pipeline implemented in \code{modules/\allowbreak{}vision/\allowbreak{}run.py}. Features are extracted once per backbone and cached, while standardization and hyperparameter selection remain strictly isolated from the test split.}
+  \caption{Image encoding (top) and per-attribute classifier training and evaluation (bottom).}
   \label{fig:pipeline_diagram}
 \end{figure}
 
-\subsection{Image Preprocessing}
+\subsection{Image preprocessing}
 \label{subsec:preprocessing}
 
-Implemented in \code{modules/\allowbreak{}vision/\allowbreak{}data/\allowbreak{}preprocessing.py}, each RGB image passes through three deterministic torchvision transforms:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{Spatial resizing}: \code{Resize((224, 224))} maps the $218 \times 178$ aligned face crop directly to the canonical $224 \times 224$ input resolution of ImageNet-pretrained backbones. Although direct square resizing applies a modest horizontal stretch (aspect ratio $0.8165 \to 1.0$), it preserves the entire face frame rather than center-cropping away peripheral cues such as eyeglass temples, chin contours, or hairlines.
-  \item \textbf{Tensor scaling}: \code{ToTensor()} rescales 8-bit pixel values from $[0, 255]$ to $[0.0, 1.0]$ in $(C, H, W)$ layout.
-  \item \textbf{ImageNet normalization}: Channel-wise standardization using ImageNet statistics $\boldsymbol{\mu} = (0.485, 0.456, 0.406)$ and $\boldsymbol{\sigma} = (0.229, 0.224, 0.225)$ ensures input feature distributions match the pretrained convolutional filters.
-\end{enumerate}
+We resize each aligned RGB crop to $224\times224$ and convert it to a channel-first
+tensor $x$ with pixel values in $[0,1]$. Resizing the full crop preserves the image boundary, where cues such as hair or
+accessories can appear. Mapping the rectangular crop to a square changes its
+aspect ratio, a transformation shared by both backbones. For each channel $c$, we apply
+\[
+  \widehat{x}_{c,h,w} = \frac{x_{c,h,w}-\mu_c}{\sigma_c},
+  \qquad
+  \boldsymbol{\mu}=(0.485,0.456,0.406),\quad
+  \boldsymbol{\sigma}=(0.229,0.224,0.225).
+\]
+The ImageNet constants are fixed for both backbones and all splits. This puts the RGB input on the scale used during pretraining. The probe separately
+standardizes the pooled activations, whose scale can vary by feature dimension.
 
-\subsection{Pretrained CNN Feature Extraction and Storage}
+\clearpage
+\subsection{Frozen CNN architectures}
 \label{subsec:feature_extraction}
+\begingroup\setstretch{1.16}
 
-Within \code{modules/\allowbreak{}vision/\allowbreak{}features/\allowbreak{}extraction.py}, pretrained backbones from \code{torchvision.models}~\cite{paszke2019pytorch} are loaded with their default ImageNet-1K weights, placed in inference mode (\code{model.eval()}), and executed under \code{torch.no\_\allowbreak{}grad()} with \code{shuffle=False} to preserve exact manifest ordering. The final classification layer is replaced by \code{nn.Identity()} so that global pooled penultimate representations are emitted directly:
-\begin{itemize}[leftmargin=18pt, itemsep=2pt]
-  \item \textbf{ResNet-18}~\cite{he2016resnet} (\code{ResNet18\_\allowbreak{}Weights.DEFAULT}, \code{model.fc = nn.Identity()}): A classic 18-layer residual network using skip connections across $3 \times 3$ convolutional blocks, producing a \textbf{512-dimensional} global average-pooled feature vector per image.
-  \item \textbf{MobileNetV3-Large}~\cite{howard2019mobilenetv3} (\code{MobileNet\_\allowbreak{}V3\_\allowbreak{}Large\_\allowbreak{}Weights.DEFAULT}, \code{model.classifier = nn.Identity()}): A hardware-aware architecture discovered via neural architecture search combining inverted residual bottlenecks, depthwise separable convolutions, Squeeze-and-Excitation (SE) channel attention, and hard-swish activations, producing a \textbf{960-dimensional} pooled feature vector per image.
-\end{itemize}
+We use the default ImageNet weights from Torchvision~\cite{paszke2019pytorch} and freeze
+both backbones. Batch normalization uses the stored running statistics in evaluation
+mode, so the embedding for an image does not depend on the other images in its batch.
+We compare the pooled outputs of two architectures that differ in how they combine
+spatial and channel information.
 
-This backbone pair provides a meaningful architectural contrast---standard residual convolutions (512-d) versus attention-augmented inverted residuals (960-d)---while keeping feature extraction under 15 seconds per backbone on a single GPU. Extracted \code{float32} matrices are cached via \code{modules/\allowbreak{}vision/\allowbreak{}features/\allowbreak{}storage.py} as compressed \code{.npz} archives bundling \code{features}, \code{image\_\allowbreak{}ids}, \code{splits}, \code{labels}, and JSON metadata, and exported in the experiment bundle (\code{evaluation/\allowbreak{}bundle.py}) as standard \code{.npy} files (reopened with memory mapping, \code{mmap\_\allowbreak{}mode="r"}, during training) alongside JSON descriptors (\code{results/\allowbreak{}features/\allowbreak{}*.json}). Table~\ref{tab:extractors} summarizes both feature sets.
+\paragraph{ResNet-18.}
+ResNet-18~\cite{he2016resnet} starts with a stride-two $7\times7$
+convolution and max pooling. Each residual block uses two $3\times3$ convolutions. Its
+output is $\operatorname{ReLU}(F(x)+S(x))$, where $F$ is the convolutional path and $S$
+is the identity or a stride-matched $1\times1$ projection if the shape changes.
+The first block of each of the last three stages halves the spatial resolution and
+doubles the channel count (Table~\ref{tab:extractors}). This trades spatial resolution
+for a larger set of channels at each successive stage. The residual path carries
+information from the input alongside the learned transformation.
+
+\paragraph{MobileNetV3-Large.}
+MobileNetV3-Large~\cite{howard2019mobilenetv3} uses inverted residual blocks. A block first
+expands the channels with a $1\times1$ convolution when expansion is needed. A depthwise
+$3\times3$ or $5\times5$ convolution then applies one spatial kernel per channel
+\begin{equation}
+  Y_{c,i,j} = \sum_{u=0}^{k-1}\sum_{v=0}^{k-1}
+    K_{c,u,v}\,X_{c,si+u-p,sj+v-p},
+  \label{eq:mobilenet-depthwise}
+\end{equation}
+where $X$ is the input feature map, $K_c$ is the $k\times k$ kernel for channel $c$,
+and $(i,j)$ indexes the output at stride $s$ with zero padding $p$.
+Each output channel depends only on its corresponding input channel.
+Some blocks use squeeze-and-excitation to rescale channels using gates computed
+from spatial averages.
+Let $\mathbf{u}$ be the vector of channel means after the depthwise convolution.
+The squeeze-and-excitation block in Howard et al.~\cite[Fig.~4]{howard2019mobilenetv3}
+computes the channel gates as
+\begin{equation}
+  \mathbf{g}
+  = \operatorname{hard\text{-}sigmoid}
+      \bigl(W_2\operatorname{ReLU}(W_1\mathbf{u}+\mathbf{b}_1)+\mathbf{b}_2\bigr),
+  \label{eq:mobilenet-se}
+\end{equation}
+where $W_1,W_2$ and $\mathbf{b}_1,\mathbf{b}_2$ are learned weights and biases.
+When gating is used, the block multiplies each channel by its gate.
+The final linear $1\times1$ pointwise convolution mixes channels at each spatial location
+\begin{equation}
+  Z_{o,i,j} = \sum_{c=1}^{C_{\mathrm{in}}} P_{o,c}\,\widetilde{Y}_{c,i,j},
+  \label{eq:mobilenet-pointwise}
+\end{equation}
+where $P_{o,c}$ maps input channel $c$ to output channel $o$, and $\widetilde{Y}$
+is the feature map presented to the projection after activation and any channel gating.
+The number of rows in $P$ sets the output width. The depthwise and pointwise
+convolutions form the depthwise-separable pair. For $C_{\mathrm{in}}$ input and
+$C_{\mathrm{out}}$ output channels, a dense $k\times k$ convolution uses
+$k^2 C_{\mathrm{in}} C_{\mathrm{out}}$ kernel weights. The two operations in
+Equations~\eqref{eq:mobilenet-depthwise} and~\eqref{eq:mobilenet-pointwise} use
+$k^2 C_{\mathrm{in}}+C_{\mathrm{in}}C_{\mathrm{out}}$ in total. This comparison
+counts the kernels in the pair. The full block can also include expansion and gating.
+
+\begin{samepage}
+Later blocks use the hard-swish activation from Howard et al.~\cite[Sec.~5.2]{howard2019mobilenetv3}
+\begin{equation}
+  \operatorname{hard\text{-}swish}(x)
+  = x\,\frac{\operatorname{ReLU6}(x+3)}{6},
+  \qquad
+  \operatorname{ReLU6}(t)=\min\{\max\{t,0\},6\}.
+  \label{eq:mobilenet-hard-swish}
+\end{equation}
+\end{samepage}
+A skip connection applies when the stride is one and the input and output channel
+counts match.
+
+Figure~\ref{fig:depthwise_pointwise} illustrates how depthwise filtering preserves
+the channel count and pointwise projection changes it while preserving spatial dimensions.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\textwidth]{figures/depthwise_pointwise.png}
+  \caption{Independent examples of depthwise and pointwise convolution. The top row applies a $2\times2$ kernel to each channel at stride one without padding. The bottom row uses a single $1\times1$ filter to combine three input channels into one. Shapes are channels by height by width.}
+  \label{fig:depthwise_pointwise}
+\end{figure}
+
+Tables~\ref{tab:extractors} and~\ref{tab:mobilenet-stages} trace the two backbones from
+a $3\times224\times224$ RGB tensor. Feature maps are listed as channels by height by width.
 
 \begin{table}[H]
-  \centering
-  \caption[Comparison of pretrained CNN feature extractors]{Comparison of the two frozen pretrained CNN feature extractors on the 28,000-image subset (\code{results/\allowbreak{}features/\allowbreak{}*.json}, NVIDIA RTX~A4000, \code{batch\_\allowbreak{}size = 64}).}
-  \label{tab:extractors}
-  \footnotesize
-  \setlength{\tabcolsep}{4.5pt}
-  \begin{tabularx}{\textwidth}{@{}l Y r l r r@{}}
-    \toprule
-    \textbf{Backbone} & \textbf{Pretrained Weights} & \textbf{Dim ($d$)} & \textbf{Dtype} & \textbf{Size (MiB)} & \textbf{Time (s)} \\
-    \midrule
-    \code{resnet18} & \code{ResNet18\_\allowbreak{}Weights.DEFAULT} & 512 & \code{float32} & 54.69 & 14.06 \\
-    \code{mobilenet\_\allowbreak{}v3\_\allowbreak{}large} & \code{MobileNet\_\allowbreak{}V3\_\allowbreak{}Large\_\allowbreak{}Weights.DEFAULT} & 960 & \code{float32} & 102.54 & 13.11 \\
-    \bottomrule
-  \end{tabularx}
+  \small
+  \begin{minipage}[t]{0.48\textwidth}
+    \caption{ResNet-18 feature stages.}
+    \label{tab:extractors}
+    \begin{tabularx}{\linewidth}{@{}Y l@{}}
+      \toprule
+      \textbf{Stage} & \textbf{Output} \\
+      \midrule
+      $7\times7$ stem convolution & $64\times112\times112$ \\
+      Max pooling & $64\times56\times56$ \\
+      Stage 1 (2 residual blocks) & $64\times56\times56$ \\
+      Stage 2 (2 residual blocks) & $128\times28\times28$ \\
+      Stage 3 (2 residual blocks) & $256\times14\times14$ \\
+      Stage 4 (2 residual blocks) & $512\times7\times7$ \\
+      Global average pooling & $512$ \\
+      \bottomrule
+    \end{tabularx}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \caption{MobileNetV3-Large feature stages.}
+    \label{tab:mobilenet-stages}
+    \begin{tabularx}{\linewidth}{@{}Y l@{}}
+      \toprule
+      \textbf{Stage} & \textbf{Output} \\
+      \midrule
+      $3\times3$ stem convolution & $16\times112\times112$ \\
+      Block 1 & $16\times112\times112$ \\
+      Blocks 2-3 & $24\times56\times56$ \\
+      Blocks 4-6 & $40\times28\times28$ \\
+      Blocks 7-10 & $80\times14\times14$ \\
+      Blocks 11-12 & $112\times14\times14$ \\
+      Blocks 13-15 & $160\times7\times7$ \\
+      $1\times1$ expansion & $960\times7\times7$ \\
+      Global average pooling & $960$ \\
+      \bottomrule
+    \end{tabularx}
+  \end{minipage}
 \end{table}
 
-\subsection{Classical Classifiers and Baseline Formulation}
+For the final feature map $A\in\mathbb{R}^{d\times H\times W}$, global average pooling
+returns one scalar per channel,
+\[
+  z_c = \frac{1}{HW}\sum_{h=1}^{H}\sum_{w=1}^{W} A_{c,h,w}.
+\]
+Both maps have $H=W=7$, so pooling averages 49 values per channel and discards their
+explicit spatial coordinates. A probe can assign a weight to each channel average,
+but it cannot assign different weights to activations at different locations within
+the same channel. The encoder can still capture spatial patterns before pooling.
+The resulting vectors contain 512 features for ResNet-18 and 960 for
+MobileNetV3-Large. We extract them before the ImageNet classification heads so the
+probes can use the pooled channels directly.
+
+\endgroup
+\subsection{Binary classifiers}
 \label{subsec:classifiers}
 
-Penultimate representations from ImageNet-pretrained CNNs are typically well suited to linear separation, making regularized linear models strong, fast, and interpretable downstream classifiers~\cite{pedregosa2011scikit}. In \code{modules/\allowbreak{}vision/\allowbreak{}models/\allowbreak{}classification.py}, each backbone's feature matrix is evaluated with three models:
+For both learned classifiers, we standardize each embedding dimension using the
+training mean and scale. This makes the L2 penalty act on coefficients in
+standardized feature units, so a channel's raw activation scale does not determine
+how costly it is to use. Both models use a linear score
+$s_i=\mathbf{w}^\top\widetilde{\mathbf{z}}_i+b$ for standardized embedding
+$\widetilde{\mathbf{z}}_i$ and signed label $y_i\in\{-1,+1\}$.
+The parameter $C$ sets the weight of the data loss relative to the L2 penalty.
+Smaller values give more weight to shrinking the coefficients.
 
-\begin{enumerate}[leftmargin=20pt, itemsep=3pt]
-  \item \textbf{Majority Baseline (\code{DummyClassifier(strategy="most\_\allowbreak{}frequent")})}: Always predicts the most prevalent class in $\mathcal{D}_{\text{train}}$ (class \code{0} for all three attributes). It establishes a non-learning floor that exposes accuracy inflation on imbalanced targets.
-  \item \textbf{L2-Regularized Logistic Regression (\code{LogisticRegression})}: Preceded by \code{StandardScaler}, fits weights $\mathbf{w} \in \mathbb{R}^{d}$ and intercept $b \in \mathbb{R}$ by minimizing the L2-regularized binary cross-entropy objective (Equation~\eqref{eq:logreg}):
-  \begin{equation}
-    \min_{\mathbf{w}, b} \; \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^{n_{\text{train}}} \log\!\left(1 + \exp\!\left(-y'_i (\mathbf{w}^\top \tilde{\mathbf{x}}_i + b)\right)\right),
-    \label{eq:logreg}
-  \end{equation}
-  where $y'_i \in \{-1, +1\}$ denotes the signed binary label, $\tilde{\mathbf{x}}_i$ is the standardized feature vector, and $C > 0$ is the inverse regularization strength (smaller $C$ imposes stronger shrinkage). Predicted probabilities $\hat{p}_i = \sigma(\mathbf{w}^\top \tilde{\mathbf{x}}_i + b)$ serve as continuous ranking scores for ROC-AUC.
-  \item \textbf{Linear Support Vector Machine (\code{LinearSVC})}~\cite{fan2008liblinear}: Preceded by \code{StandardScaler}, minimizes the L2-regularized squared-hinge loss with \code{max\_\allowbreak{}iter = 10000} (Equation~\eqref{eq:linsvc}):
-  \begin{equation}
-    \min_{\mathbf{w}, b} \; \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^{n_{\text{train}}} \max\!\left(0,\, 1 - y'_i (\mathbf{w}^\top \tilde{\mathbf{x}}_i + b)\right)^2.
-    \label{eq:linsvc}
-  \end{equation}
-  Signed margin scores $s_i = \mathbf{w}^\top \tilde{\mathbf{x}}_i + b$ from \code{decision\_\allowbreak{}function} are used to compute ROC-AUC. Note that in \code{scikit-learn}'s LIBLINEAR backend with default \code{intercept\_\allowbreak{}scaling = 1.0}, the intercept $b$ is also regularized via $\frac{1}{2}(\|\mathbf{w}\|_2^2 + b^2)$.
-\end{enumerate}
+\paragraph{Majority baseline.}
+For each attribute, the baseline predicts the most common training label for every
+image. It measures how far class frequency alone can take the classifier.
 
-Feature standardization via \code{StandardScaler} ($\tilde{x}_{ij} = (x_{ij} - \mu_j)/\sigma_j$) ensures that the isotropic L2 penalty $\frac{1}{2}\|\mathbf{w}\|_2^2$ acts uniformly across all 512 or 960 embedding dimensions and accelerates solver convergence.
+\paragraph{Logistic regression.}
+The model minimizes the L2-regularized logistic loss
+\begin{equation}
+  \mathcal{L}_{\mathrm{log}} =
+    \tfrac12\|\mathbf{w}\|_2^2 + C\sum_i\log(1+\exp(-y_i s_i)).
+  \label{eq:logreg}
+\end{equation}
+The sigmoid $1/(1+e^{-s_i})$ yields the positive-class probability used for ROC-AUC.
 
-\subsection{Validation Protocol, Hyperparameter Tuning, and Leakage Prevention}
-\label{subsec:leakage}
+\paragraph{Linear SVM.}
+The model minimizes the squared hinge loss with the LIBLINEAR intercept
+penalty~\cite{fan2008liblinear}
+\begin{equation}
+  \mathcal{L}_{\mathrm{svm}} =
+    \tfrac12(\|\mathbf{w}\|_2^2+b^2)+C\sum_i\max(0,1-y_i s_i)^2.
+  \label{eq:linsvc}
+\end{equation}
+An example incurs loss when its signed score $y_i s_i$ falls below one.
+ROC-AUC uses the signed model score $s_i$. The squared hinge loss stops penalizing
+examples once they satisfy the unit margin, while logistic loss continues to reward
+larger signed scores with diminishing weight. Fitting both objectives on the same
+embeddings tests how much this difference in training loss matters for the pilot.
 
-Model selection is governed by \code{modules/\allowbreak{}vision/\allowbreak{}training/\allowbreak{}classification.py} using three explicit safeguards against data leakage:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{Split preservation}: Official CelebA partition codes are preserved verbatim during sampling; training, validation, and test indices never overlap.
-  \item \textbf{In-pipeline standardization}: \code{StandardScaler} is encapsulated inside \code{sklearn.\allowbreak{}pipeline.\allowbreak{}Pipeline} alongside the classifier, guaranteeing that per-dimension means and standard deviations are estimated exclusively from $\mathcal{D}_{\text{train}}$ and only applied via \code{transform()} to $\mathcal{D}_{\text{val}}$ and $\mathcal{D}_{\text{test}}$.
-  \item \textbf{Strict test-split isolation}: For both \code{LogisticRegression} and \code{LinearSVC}, the regularization strength is tuned over the six-point logarithmic grid
-  \begin{equation*}
-    C \in \{10^{-4},\; 10^{-3},\; 10^{-2},\; 10^{-1},\; 1.0,\; 10.0\}
-  \end{equation*}
-  by fitting on the 20,000 training embeddings and selecting the value maximizing \textbf{validation F1-score} on the 4,000 validation embeddings. The function \code{train\_\allowbreak{}classifier()} never reads test features or test labels---a guarantee verified automatically by the unit test \code{test\_\allowbreak{}train\_\allowbreak{}classifier\_\allowbreak{}does\_\allowbreak{}not\_\allowbreak{}leak\_\allowbreak{}test\_\allowbreak{}split}, which corrupts all test labels to \code{999} and asserts identical selected hyperparameters, validation metrics, and predictions on held-out feature rows. Similarly, \code{best\_\allowbreak{}runs()} in \code{evaluation/\allowbreak{}comparison.py} selects the winning configuration per target strictly by \code{val\_\allowbreak{}f1}.
-\end{enumerate}
-
-% --------------------------------------------------
-\section{Experimental Setup and Evaluation Metrics}
+\clearpage
+\section{Experiments}
 \label{sec:setup}
 
-\subsection{Experiment Matrix and Configuration Summary}
+\subsection{Experimental Setup}
 \label{subsec:exp_matrix}
+\begingroup\setstretch{1.19}
 
-The full experiment grid crosses 3 target attributes (\code{Eyeglasses}, \code{Male}, \code{Smiling}), 2 frozen feature extractors (\code{resnet18}, \code{mobilenet\_\allowbreak{}v3\_\allowbreak{}large}), and 3 classifiers (\code{majority}, \code{logistic\_\allowbreak{}regression}, \code{linear\_\allowbreak{}svc}), yielding \textbf{18 evaluated configurations}. Because each of the 12 learned configurations searches 6 values of $C$ on the validation split, the complete study executes 72 parameterized training trials plus 6 baseline fits. Table~\ref{tab:exp_setup} consolidates all fixed settings recorded in \code{results/\allowbreak{}config.json}.
+\paragraph{Case studies and sampling.}
+The main experiments cover three binary CelebA attributes with different class
+frequencies. In the 4,000-image test subset, \code{Smiling} has 1,977 positive
+examples (49.43\%), \code{Male} has 1,526 (38.15\%), and \code{Eyeglasses} has
+249 (6.23\%). We sampled each official partition independently without replacement,
+using seed 42. Every model used the same images and split assignments. We kept the
+sampled class frequencies so the rare-label task retained its original imbalance.
+
+\paragraph{Matched comparisons.}
+The experiment crosses three attributes, two frozen backbones, and three classifiers
+to give 18 configurations. For each backbone we extract features once from the same
+preprocessed images, then fit the classifiers separately for each attribute. Comparing
+backbones with the classifier held fixed tests the effect of changing the feature
+representation. Comparing classifiers on the same embedding isolates the choice of
+classifier within that representation.
 
 \begin{table}[H]
   \centering
-  \caption[Experimental configuration and execution environment]{Experimental configuration and execution environment verified from \code{results/\allowbreak{}config.json}, \code{results/\allowbreak{}gpu.csv}, \code{pyproject.toml}, and classifier/training defaults in \code{modules/\allowbreak{}vision/\allowbreak{}\{models,training\}/\allowbreak{}classification.py}.}
-  \label{tab:exp_setup}
   \small
+  \caption{Pilot experiment settings.}
+  \label{tab:exp_setup}
   \begin{tabularx}{\textwidth}{@{}l Y@{}}
     \toprule
-    \textbf{Setting Category} & \textbf{Verified Value / Specification} \\
+    \textbf{Setting} & \textbf{Value} \\
     \midrule
-    Target Attributes & \code{Smiling}, \code{Male}, \code{Eyeglasses} (3 independent binary tasks) \\
-    Dataset Split Sizes & Train: 20,000 \,/\, Validation: 4,000 \,/\, Test: 4,000 (total 28,000; official partitions) \\
-    Random Seed & \code{seed = 42} (sampling and classifier initialization) \\
-    Image Transform & \code{Resize(224, 224)} + \code{ToTensor()} + ImageNet mean/std normalization \\
-    Feature Extractors & \code{resnet18} (512-d), \code{mobilenet\_\allowbreak{}v3\_\allowbreak{}large} (960-d); \code{batch\_\allowbreak{}size = 64}, \code{num\_\allowbreak{}workers = 8} \\
-    Classifiers & \code{majority} (\code{DummyClassifier}), \code{logistic\_\allowbreak{}regression} (\code{max\_\allowbreak{}iter=1000}), \code{linear\_\allowbreak{}svc} (\code{max\_\allowbreak{}iter=10000}) \\
-    Hyperparameter Grid & $C \in \{10^{-4}, 10^{-3}, 10^{-2}, 10^{-1}, 1.0, 10.0\}$; selection metric: \code{val\_\allowbreak{}f1} \\
-    Hardware (GPU Run) & NVIDIA RTX A4000 (16,376 MiB VRAM), Driver \code{580.178.04} (via Vast.ai, \code{scripts/\allowbreak{}vast\_\allowbreak{}run.sh}) \\
-    Software Stack & Python $\ge 3.11$, PyTorch $\ge 2.3$, Torchvision $\ge 0.18$, scikit-learn $\ge 1.5$, NumPy $\ge 2.0$, pandas $\ge 2.2$ \\
-    Tracked Git Commit & \code{0bb3bc0534da8323c9d9af71b3bdde43fd7320d8} (merged to \code{origin/\allowbreak{}main} at \code{6ddb47e}) \\
+    Split sizes & 20,000 training, 4,000 validation, 4,000 test \\
+    Random seed & 42 \\
+    Backbones & ResNet-18 and MobileNetV3-Large \\
+    Classifiers & Majority baseline, logistic regression, and linear SVM \\
+    Model selection & Highest positive-class F1 on validation \\
+    Feature extraction & NVIDIA RTX A4000, batch size 64 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\subsection{Reproducibility and Automated Testing}
-\label{subsec:reproducibility}
+\paragraph{Model selection.}
+\label{subsec:leakage}
+For each learned configuration, we fit one candidate per value in
+$C\in\{10^{-4},10^{-3},10^{-2},10^{-1},1,10\}$. The scaler and classifier are fitted
+on training data. Validation and test use the same fitted scaler. We select the
+candidate with the highest validation F1 and evaluate that fit on the held-out
+test split. The majority baseline has no $C$ to tune.
 
-Reproducibility is enforced at three levels: (i)~every standard run of \code{modules/\allowbreak{}vision/\allowbreak{}run.py} writes \code{manifest.csv}, a per-configuration \code{run.json} (recording all validation \code{trials}), \code{metrics.json}, fitted \code{model.joblib}, \code{predictions.csv}, summary comparison tables, and figures/galleries to \code{results/\allowbreak{}}; enabling \code{--export-bundle} additionally writes \code{config.json}, \code{validation\_\allowbreak{}predictions.csv}, \code{eda/}, \code{features/\allowbreak{}*.npy}, and \code{comparison\_\allowbreak{}crops/}, while the remote GPU runner (\code{scripts/\allowbreak{}vast\_\allowbreak{}run.sh}) captures \code{git\_\allowbreak{}commit.txt} and \code{gpu.csv}; (ii)~\code{run.py} supports \code{--reference-manifest} to assert exact sample-ID, split, and label equality across re-runs; and (iii)~two automated \code{pytest} suites (\code{tests/\allowbreak{}test\_\allowbreak{}vision\_\allowbreak{}classification.py} and \code{tests/\allowbreak{}test\_\allowbreak{}vision\_\allowbreak{}pipeline.py}) validate data preparation, feature alignment, model building, end-to-end execution on a synthetic dataset, and test-label isolation.
+\paragraph{Evaluation metrics.}
+We select models by positive-class F1, the harmonic mean of precision and recall.
+For true positives $\mathrm{TP}$, false positives $\mathrm{FP}$, and false negatives
+$\mathrm{FN}$, the metrics are
+\begin{equation}
+  P=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}},
+  \qquad R=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
+  \qquad F_1=\frac{2PR}{P+R}
+    =\frac{2\mathrm{TP}}{2\mathrm{TP}+\mathrm{FP}+\mathrm{FN}}.
+  \label{eq:positive-f1}
+\end{equation}
+We use zero when a denominator is zero.
+Test accuracy measures the overall fraction of correct predictions. Balanced
+accuracy averages the recall of the positive and negative classes, giving each
+class equal weight. ROC-AUC measures how well model scores rank positive examples
+above negatives across decision thresholds.
 
-\textbf{Notebook and Google Colab front-end.} In \code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}, cells~1--33 preserve the executed full-dataset EDA outputs on Kaggle CelebA, whereas cells~35--41 provide interactive entry points calling \code{run\_\allowbreak{}eda()} and \code{run\_\allowbreak{}pipeline()}. The 18-configuration RTX~A4000 benchmark reported in this paper was executed non-interactively via \code{scripts/\allowbreak{}vast\_\allowbreak{}run.sh} by downloading the public mirror \code{flwrlabs/\allowbreak{}celeba} without mounting personal cloud drives; for standalone Google Colab \code{Runtime -> Run all} execution, cells~35--41 only require installing dependencies (\code{requirements.txt}) and invoking \code{scripts/\allowbreak{}download\_\allowbreak{}celeba.py --data-dir data} beforehand.
-
-\subsection{Evaluation Metrics}
-\label{subsec:metrics}
-
-Let $\text{TP}$, $\text{FP}$, $\text{FN}$, and $\text{TN}$ denote true positives, false positives, false negatives, and true negatives on $\mathcal{D}_{\text{test}}$. We report six complementary binary classification metrics implemented in \code{modules/\allowbreak{}vision/\allowbreak{}evaluation/\allowbreak{}classification.py} (Equations~\eqref{eq:acc_balacc}--\eqref{eq:f1}):
-\begin{align}
-  \text{Accuracy} &= \frac{\text{TP} + \text{TN}}{\text{TP} + \text{TN} + \text{FP} + \text{FN}}, &
-  \text{Balanced Accuracy} &= \frac{1}{2}\!\left(\frac{\text{TP}}{\text{TP} + \text{FN}} + \frac{\text{TN}}{\text{TN} + \text{FP}}\right), \label{eq:acc_balacc} \\
-  \text{Precision} &= \frac{\text{TP}}{\text{TP} + \text{FP}}, &
-  \text{Recall} &= \frac{\text{TP}}{\text{TP} + \text{FN}}, \label{eq:pr} \\
-  \text{F1} &= \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}. \label{eq:f1}
-\end{align}
-In addition, \textbf{ROC-AUC} measures the area under the Receiver Operating Characteristic curve across all classification thresholds using continuous model scores (\code{predict\_\allowbreak{}proba[:, 1]} for Logistic Regression, \code{decision\_\allowbreak{}function} for LinearSVC).
-
-\textbf{Metric rationale.} On \code{Eyeglasses} (only 6.23\% positive samples in the test split), a trivial majority classifier achieves 93.78\% raw accuracy while detecting zero positive cases ($\text{Recall} = 0$, $\text{F1} = 0$, $\text{Balanced Accuracy} = 0.50$). Consequently, \textbf{F1-score} is adopted as the primary selection and comparison metric because it directly penalizes both missed detections and false alarms on the positive class, while \textbf{Balanced Accuracy} and \textbf{ROC-AUC} separate threshold-dependent behavior from underlying ranking separability.
-
-% --------------------------------------------------
-\section{Experimental Results and Analysis}
+\endgroup
+\clearpage
+\subsection{Experimental Results}
 \label{sec:results}
-
-\subsection{Overall Quantitative Comparison Across All 18 Configurations}
 \label{subsec:overall_results}
 
-Table~\ref{tab:main_results} compiles the validation F1-score, selected regularization constant $C$, and all six test-set metrics across all 18 configurations from \code{results/\allowbreak{}comparison.csv}. Figures~\ref{fig:comp_f1} and~\ref{fig:comp_auc} visualize the grouped test F1-score and ROC-AUC comparisons side by side. (In tables and figures below, \code{MobileNetV3}, \code{LogReg}, and \code{LinSVM} abbreviate \code{MobileNetV3-Large}, \code{LogisticRegression}, and \code{LinearSVC}, respectively.)
+Table~\ref{tab:main_results} gives the pilot results for all 18 configurations.
+The highest-validation-F1 configuration for each attribute used MobileNetV3-Large.
+Its test F1 was 0.8065 for \code{Eyeglasses}, 0.9187 for \code{Male}, and 0.7962
+for \code{Smiling}. Figures~\ref{fig:comp_f1} and~\ref{fig:comp_auc} show the
+test F1 and ROC-AUC comparisons.
 
 \begin{table}[H]
   \centering
-  \caption[Quantitative results across all 18 configurations]{Complete quantitative results across all 18 configurations ($n_{\text{val}} = 4{,}000$, $n_{\text{test}} = 4{,}000$, \code{seed = 42}). \textbf{Bold} rows mark the winning configuration per target selected strictly by \code{Val F1}.}
+  \caption{Pilot results for all 18 configurations. Bold rows mark the highest validation F1 for each attribute. The majority baseline has no $C$ parameter.}
   \label{tab:main_results}
-  \scriptsize
-  \setlength{\tabcolsep}{3.4pt}
-  \begin{tabular}{@{}l l l r r r r r r r r@{}}
+  \footnotesize
+  \setlength{\tabcolsep}{2.6pt}
+  \renewcommand{\arraystretch}{1.13}
+  \begin{tabular}{@{}l l l c c c c c c c c@{}}
     \toprule
-    \textbf{Target} & \textbf{Extractor} & \textbf{Classifier} & \textbf{Best $C$} & \textbf{Val F1 $\uparrow$} & \textbf{Acc $\uparrow$} & \textbf{Bal.Acc $\uparrow$} & \textbf{Prec $\uparrow$} & \textbf{Rec $\uparrow$} & \textbf{Test F1 $\uparrow$} & \textbf{AUC $\uparrow$} \\
+    \textbf{Target} & \textbf{Backbone} & \textbf{Classifier} & {\bfseries\boldmath Best $C$} & \textbf{Val F1} & \textbf{Acc} & \textbf{Bal. acc.} & \textbf{Prec} & \textbf{Rec} & \textbf{Test F1} & \textbf{AUC} \\
     \midrule
     \multirow{6}{*}{\code{Eyeglasses}}
       & \textbf{MobileNetV3} & \textbf{LinearSVC} & \textbf{0.001} & \textbf{0.8285} & \textbf{0.9792} & \textbf{0.8465} & \textbf{0.9611} & \textbf{0.6948} & \textbf{0.8065} & \textbf{0.9774} \\
       & MobileNetV3 & LogReg    & 0.01  & 0.8167 & 0.9775 & 0.8455 & 0.9251 & 0.6948 & 0.7936 & 0.9778 \\
-      & MobileNetV3 & Majority  & ---   & 0.0000 & 0.9378 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
+      & MobileNetV3 & Majority  & -   & 0.0000 & 0.9378 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
       & ResNet-18   & LinearSVC & 0.01  & 0.7617 & 0.9728 & 0.8261 & 0.8723 & 0.6586 & 0.7506 & 0.9607 \\
       & ResNet-18   & LogReg    & 0.01  & 0.7692 & 0.9738 & 0.8173 & 0.9138 & 0.6386 & 0.7518 & 0.9639 \\
-      & ResNet-18   & Majority  & ---   & 0.0000 & 0.9378 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
+      & ResNet-18   & Majority  & -   & 0.0000 & 0.9378 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
     \midrule
     \multirow{6}{*}{\code{Male}}
       & \textbf{MobileNetV3} & \textbf{LinearSVC} & \textbf{0.001} & \textbf{0.9329} & \textbf{0.9370} & \textbf{0.9361} & \textbf{0.9052} & \textbf{0.9325} & \textbf{0.9187} & \textbf{0.9844} \\
       & MobileNetV3 & LogReg    & 0.001 & 0.9318 & 0.9328 & 0.9318 & 0.8990 & 0.9279 & 0.9133 & 0.9835 \\
-      & MobileNetV3 & Majority  & ---   & 0.0000 & 0.6185 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
+      & MobileNetV3 & Majority  & -   & 0.0000 & 0.6185 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
       & ResNet-18   & LinearSVC & 0.01  & 0.9240 & 0.9238 & 0.9230 & 0.8847 & 0.9201 & 0.9020 & 0.9762 \\
       & ResNet-18   & LogReg    & 0.01  & 0.9218 & 0.9222 & 0.9212 & 0.8838 & 0.9168 & 0.9000 & 0.9763 \\
-      & ResNet-18   & Majority  & ---   & 0.0000 & 0.6185 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
+      & ResNet-18   & Majority  & -   & 0.0000 & 0.6185 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
     \midrule
     \multirow{6}{*}{\code{Smiling}}
       & MobileNetV3 & LinearSVC & 0.001 & 0.7951 & 0.7980 & 0.7980 & 0.7965 & 0.7941 & 0.7953 & 0.8785 \\
       & \textbf{MobileNetV3} & \textbf{LogReg} & \textbf{0.01} & \textbf{0.7959} & \textbf{0.7985} & \textbf{0.7985} & \textbf{0.7962} & \textbf{0.7962} & \textbf{0.7962} & \textbf{0.8781} \\
-      & MobileNetV3 & Majority  & ---   & 0.0000 & 0.5058 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
+      & MobileNetV3 & Majority  & -   & 0.0000 & 0.5058 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
       & ResNet-18   & LinearSVC & 0.01  & 0.7798 & 0.7748 & 0.7746 & 0.7802 & 0.7577 & 0.7688 & 0.8573 \\
       & ResNet-18   & LogReg    & 0.1   & 0.7794 & 0.7752 & 0.7751 & 0.7799 & 0.7597 & 0.7697 & 0.8571 \\
-      & ResNet-18   & Majority  & ---   & 0.0000 & 0.5058 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
+      & ResNet-18   & Majority  & -   & 0.0000 & 0.5058 & 0.5000 & 0.0000 & 0.0000 & 0.0000 & 0.5000 \\
     \bottomrule
+    \multicolumn{11}{@{}l@{}}{\scriptsize\itshape-: not recorded} \\
   \end{tabular}
 \end{table}
 
-\textbf{Validation-to-test generalization.} Validation selection transfers reliably to the unseen test split across all three tasks. On \code{Smiling}, validation and test F1 are nearly identical (0.7959 vs.\ 0.7962 for MobileNetV3 + LogReg). On \code{Male}, test F1 (0.9187) trails validation F1 (0.9329) by 1.42 percentage points, which is consistent with the natural test-split drop in male prevalence observed during EDA (Section~\ref{subsec:eda_findings}: 42.23\% on validation vs.\ 38.15\% on test, causing a lower positive-class precision under a fixed decision boundary). On \code{Eyeglasses}, test F1 (0.8065) is 2.20 points below validation F1 (0.8285), reflecting higher sampling variance over the small positive cohort ($n_{\text{pos}} = 270$ on validation and $249$ on test), where recall shifts from 0.7333 to 0.6948.
+For \code{Eyeglasses}, the majority baseline reached 93.78\% test accuracy while missing every
+positive case. The selected linear SVM raised test F1 from zero to 0.8065 and achieved a
+ROC-AUC of 0.9774, but the operating threshold yielded high precision (0.9611) and missed
+nearly a third of positives. Recall fell from 0.7333 on validation to 0.6948 on test.
+For \code{Male}, the selected linear SVM achieved the highest test F1 of the three case studies
+at 0.9187, down 1.42 percentage points from validation. Its recall (0.9325) and specificity
+(0.9398) show that it classified both classes correctly at similar rates. For \code{Smiling},
+the selected logistic model achieved nearly identical F1 on validation and test (0.7959 and 0.7962).
+It had the lowest test ROC-AUC of the three selected models (0.8781) and made 403 false positives
+and 403 false negatives at the operating threshold.
 
-\begin{figure}[htbp]
+\clearpage
+\begin{figure}[H]
   \centering
   \includegraphics[width=0.92\textwidth]{figures/comparison_test_f1.pdf}
-  \caption[Test-set F1-score comparison across all configurations]{Grouped bar chart of test-set F1-score across targets, feature extractors, and classifiers ($n_{\text{test}} = 4{,}000$; \code{results/\allowbreak{}figures/\allowbreak{}comparison\_\allowbreak{}test\_\allowbreak{}f1.pdf}).}
+  \caption{Test F1 by attribute, backbone, and classifier.}
   \label{fig:comp_f1}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=0.92\textwidth]{figures/comparison_test_roc_auc.pdf}
-  \caption[Test-set ROC-AUC comparison across all configurations]{Grouped bar chart of test-set ROC-AUC across targets, feature extractors, and classifiers ($n_{\text{test}} = 4{,}000$; \code{results/\allowbreak{}figures/\allowbreak{}comparison\_\allowbreak{}test\_\allowbreak{}roc\_\allowbreak{}auc.pdf}).}
+  \caption{Test ROC-AUC by attribute, backbone, and classifier.}
   \label{fig:comp_auc}
 \end{figure}
 
-\subsection{Hyperparameter Sensitivity Analysis (Regularization Strength \texorpdfstring{$C$}{C})}
-\label{subsec:c_sensitivity}
-
-Figure~\ref{fig:c_sensitivity} plots validation F1 across all six tested values of $C \in \{10^{-4}, 10^{-3}, 10^{-2}, 10^{-1}, 1, 10\}$ for every parameterized configuration (full numerical tables are provided in Appendix~\ref{app:tuning}). Three consistent patterns emerge:
-\begin{itemize}[leftmargin=18pt, itemsep=2pt]
-  \item \textbf{Strong regularization is essential in 512--960 dimensions}: Eleven of the twelve learned configurations peak at $C = 0.001$ or $C = 0.01$; the sole exception (\code{ResNet-18 + LogReg} on \code{Smiling}) peaks marginally at $C = 0.1$ (0.7794 vs.\ 0.7783 at $C = 0.01$).
-  \item \textbf{Underfitting at $C = 10^{-4}$}: Over-regularization severely depresses \code{LogisticRegression} on rare-class \code{Eyeglasses} (validation F1 collapses to 0.2848 on MobileNetV3 and 0.2965 on ResNet-18) because heavy L2 shrinkage pulls logits toward the negative prior, pushing most positive samples below the 0.5 probability threshold. \code{LinearSVC} degrades more gracefully at $C = 10^{-4}$ (0.7289 and 0.6015).
-  \item \textbf{Overfitting at weak regularization ($C \ge 0.1$)}: On the higher-dimensional 960-d MobileNetV3 features, increasing $C$ from 0.001 to 10.0 causes \code{Eyeglasses} validation F1 to fall from 0.8285 to 0.7129 ($-11.56$ points) for \code{LinearSVC} and from 0.8167 ($C=0.01$) to 0.7270 ($-8.97$ points) for \code{LogisticRegression}. Expanding the tuning grid downward into $[10^{-4}, 10^{-2}]$ therefore yielded substantial generalization gains that a narrow default grid ($[0.1, 1, 10]$) would have missed.
-\end{itemize}
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.96\textwidth]{figures/c_sensitivity.pdf}
-  \caption[Validation F1-score sensitivity to regularization strength C]{Validation F1-score sensitivity to the inverse regularization strength $C$ (log scale) across all 12 parameterized configurations. Black-outlined markers denote the selected optimum per curve.}
-  \label{fig:c_sensitivity}
-\end{figure}
-
-\subsection{Backbone Comparison: MobileNetV3-Large vs.\ ResNet-18}
-\label{subsec:backbone_comp}
-
-Holding the classifier and dataset split fixed, \textbf{MobileNetV3-Large dominates ResNet-18 in all six paired comparisons} (3 targets $\times$ 2 linear classifiers):
-\begin{itemize}[leftmargin=18pt, itemsep=2pt]
-  \item On \code{Eyeglasses}, MobileNetV3-Large improves test F1 by \textbf{+5.59 points} with LinearSVC (0.8065 vs.\ 0.7506) and \textbf{+4.18 points} with Logistic Regression (0.7936 vs.\ 0.7518), while lifting ROC-AUC by $+1.39$ to $+1.67$ points.
-  \item On \code{Male}, MobileNetV3-Large improves test F1 by \textbf{+1.67 points} with LinearSVC (0.9187 vs.\ 0.9020) and \textbf{+1.33 points} with Logistic Regression (0.9133 vs.\ 0.9000).
-  \item On \code{Smiling}, MobileNetV3-Large improves test F1 by \textbf{+2.65 points} on both LinearSVC (0.7953 vs.\ 0.7688) and Logistic Regression (0.7962 vs.\ 0.7697), with ROC-AUC gains exceeding $+2.1$ points.
-\end{itemize}
-
-\textbf{Interpretation and resource trade-off.} Two architectural factors plausibly explain MobileNetV3-Large's consistent edge: (i)~its penultimate representation provides nearly twice the feature capacity (960-d vs.\ 512-d), preserving finer localized visual descriptors (such as thin eyeglass frames and mouth-corner curvature), and (ii)~its Squeeze-and-Excitation channel-attention blocks and higher ImageNet-1K pretraining accuracy (\code{MobileNet\_\allowbreak{}V3\_\allowbreak{}Large\_\allowbreak{}Weights.IMAGENET1K\_\allowbreak{}V2} reaches 75.27\% top-1 vs.\ 69.76\% for \code{ResNet18\_\allowbreak{}Weights.IMAGENET1K\_\allowbreak{}V1} in \code{torchvision}~\cite{paszke2019pytorch}) produce more discriminative semantic channels. Practically, this accuracy gain comes with \emph{lower} extraction wall-clock time on the RTX~A4000 (13.11\,s vs.\ 14.06\,s for 28,000 images); the only trade-off is a $1.88\times$ larger feature footprint on disk (102.54\,MiB vs.\ 54.69\,MiB), which remains modest for modern workflows.
-
-\subsection{Classifier Comparison: LinearSVC vs.\ Logistic Regression vs.\ Majority}
-\label{subsec:classifier_comp}
-
-Every learned linear model dramatically outperforms the \code{Majority} baseline on F1-score (from 0.0000 to 0.75--0.92) and Balanced Accuracy (from 0.5000 to 0.77--0.94). The \code{Eyeglasses} baseline sharply illustrates the \emph{accuracy paradox}: predicting ``no eyeglasses'' on all 4,000 test images yields 93.78\% accuracy yet detects 0 of 249 eyeglass wearers.
-
-Comparing the two linear classifiers on the same backbone reveals far smaller gaps than switching backbones:
-\begin{itemize}[leftmargin=18pt, itemsep=2pt]
-  \item Using MobileNetV3-Large features, \code{LinearSVC} edges out \code{LogisticRegression} on \code{Eyeglasses} (0.8065 vs.\ 0.7936, $+1.29$ points, primarily via higher precision 0.9611 vs.\ 0.9251) and on \code{Male} (0.9187 vs.\ 0.9133, $+0.54$ points).
-  \item On \code{Smiling}, \code{LogisticRegression} achieves a negligible lead (0.7962 vs.\ 0.7953, $+0.09$ points) while retaining the practical benefit of native probability estimates.
-  \item Across all pairs, ROC-AUC differences between \code{LinearSVC} and \code{LogisticRegression} remain at most 0.0033, confirming that \textbf{representation quality (backbone choice) is the primary performance driver} in this frozen-feature regime.
-\end{itemize}
-
-\subsection{Confusion Matrices and Qualitative Error Analysis}
+\clearpage
+\subsubsection{Confusion matrices and error examples}
 \label{subsec:error_analysis}
 
-Table~\ref{tab:confusion_summary} and Figure~\ref{fig:confusion_best} detail the test-set confusion matrices of the three validation-selected best configurations, while Figures~\ref{fig:gallery_eyeglasses}--\ref{fig:gallery_Smiling} display representative true positives/negatives alongside the six most confident false positives and false negatives per attribute.
+The confusion matrices show three different error patterns
+(Figure~\ref{fig:confusion_best}). For \code{Eyeglasses}, the model rarely
+flagged a negative image but missed 76 of 249 positives. For \code{Smiling},
+false positives and false negatives occurred equally often by count. For
+\code{Male}, recall and specificity were both above 93\%. These differences
+explain why the aggregate scores tell only part of the story. A high accuracy
+can coexist with substantial misses when the positive class is rare, as it is
+for \code{Eyeglasses}.
+
+We use the high-confidence errors in the galleries to examine what these
+mistakes look like. They can point to ambiguous labels or difficult crops.
+Estimating how common those patterns are would require reviewing a
+representative sample of errors.
 
 \begin{table}[H]
   \centering
@@ -610,97 +730,173 @@ Table~\ref{tab:confusion_summary} and Figure~\ref{fig:confusion_best} detail the
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.92\textwidth]{figures/confusion_best.pdf}
-  \caption[Row-normalized test-set confusion matrices of best models]{Row-normalized test-set confusion matrices ($n = 4{,}000$) for the best configuration per attribute selected by validation F1 (\code{results/\allowbreak{}figures/\allowbreak{}confusion\_\allowbreak{}best.pdf}).}
+  \caption{Row-normalized test confusion matrices for the validation-selected models.}
   \label{fig:confusion_best}
 \end{figure}
 
-\textbf{1. \code{Eyeglasses} --- strong precision--recall asymmetry and label noise (Figure~\ref{fig:gallery_eyeglasses}).}
-Although the model achieves 0.9774 ROC-AUC and 99.81\% specificity (only 7 false positives out of 3,751 negative faces), it misses \textbf{76 of 249} eyeglass wearers (Recall = 69.48\%). Because ROC-AUC is near ceiling, the bottleneck is largely a conservative default decision threshold ($s = 0$) induced by the 15:1 class imbalance without class weighting or threshold tuning. Direct visual inspection of the gallery exposes four concrete failure mechanisms:
-\begin{itemize}[leftmargin=18pt, itemsep=1.5pt]
-  \item \emph{Rimless and thin wire-frame glasses} (FN samples \code{196691.png} at $-1.14$ and \code{201282.png} at $-1.05$): low-contrast metallic/transparent frames blend into skin texture after global pooling.
-  \item \emph{Severe occlusion and dark shadows} (FN \code{187076.png} at $-2.63$ with a forearm covering the eye region; FN \code{197952.png} at $-1.21$ where dark sunglasses merge into dense hair and hat brim shadows).
-  \item \emph{Visual distractors mimicking eyewear} (FP \code{190774.png} at $+0.55$ with heavy dark theatrical eye makeup; FP \code{191983.png} at $+0.48$ with sunglasses resting on a baseball cap brim; FP \code{193049.png} at $+0.07$ where a background person on the right edge wears sunglasses).
-  \item \emph{CelebA ground-truth label noise}: Notably, two of the top six false positives (\code{199410.png} wearing white 3D glasses and \code{186787.png} wearing blue-tinted sunglasses) clearly depict eyewear despite negative ground-truth labels, while two top false negatives (\code{193705.png}, \code{201701.png}) show bare faces with no visible glasses.
-\end{itemize}
+\clearpage
+\paragraph{Eyeglasses.}
+The model missed 76 of 249 positives and flagged 7 of 3,751 negatives.
+Missed examples show thin frames, shadows, or occluded eyes. False positives
+include dark eye makeup and sunglasses on a cap. Some crops appear to disagree
+with their labels (Figure~\ref{fig:gallery_eyeglasses}).
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.84\textwidth]{figures/gallery_Eyeglasses.pdf}
-  \caption[Qualitative prediction gallery for Eyeglasses]{Qualitative prediction gallery for \code{Eyeglasses} (\code{MobileNetV3 + LinearSVC}). Top two rows show random TP/TN test faces; bottom two rows show the six highest-confidence FP and FN errors with signed margin scores (\code{results/\allowbreak{}figures/\allowbreak{}gallery\_\allowbreak{}Eyeglasses.pdf}).}
+  \caption{Eyeglasses predictions with signed SVM margins.}
   \label{fig:gallery_eyeglasses}
 \end{figure}
 
-\textbf{2. \code{Male} --- reliance on hairstyle and headwear shortcuts (Figure~\ref{fig:gallery_Male}).}
-\code{Male} attains the strongest overall metrics (F1 = 0.9187, ROC-AUC = 0.9844) with balanced specificity (93.98\%) and sensitivity (93.25\%). Visual inspection shows that high-confidence errors follow clear gender-presentation heuristics---including cosmetic and facial-hair cues correlated with \code{Male} in EDA alongside visually prominent headwear and hairstyle cues:
-\begin{itemize}[leftmargin=18pt, itemsep=1.5pt]
-  \item \emph{False positives} (female faces predicted male, scores $+1.16$ to $+1.80$) predominantly involve women wearing caps, berets, or knit hats, extreme side-profile poses (\code{193689.png}, $+1.80$), or short/pulled-back hair with minimal cosmetics.
-  \item \emph{False negatives} (male faces predicted female, scores $-2.78$ to $-1.02$) consistently feature men with long, shoulder-length, or blonde bob hairstyles (\code{195125.png}, \code{182859.png}, \code{195127.png}, \code{199198.png}), youthful clean-shaven faces, or an adjacent female face partially entering the crop (\code{197123.png}, $-1.55$).
-\end{itemize}
+\clearpage
+\paragraph{Male.}
+The model produced 149 false positives and 103 false negatives. Several false
+positives show hats, short hair, or side profiles. Several false negatives show
+long hair, and one crop contains a second face (Figure~\ref{fig:gallery_Male}).
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.84\textwidth]{figures/gallery_Male.pdf}
-  \caption[Qualitative prediction gallery for Male]{Qualitative prediction gallery for \code{Male} (\code{MobileNetV3 + LinearSVC}) showing random TP/TN samples and the six most confident FP/FN errors (\code{results/\allowbreak{}figures/\allowbreak{}gallery\_\allowbreak{}Male.pdf}).}
+  \caption{Male predictions with signed SVM margins.}
   \label{fig:gallery_Male}
 \end{figure}
 
-\textbf{3. \code{Smiling} --- symmetric errors driven by boundary subjectivity and non-frontal poses (Figure~\ref{fig:gallery_Smiling}).}
-\code{Smiling} is the hardest of the three targets (F1 = 0.7962, ROC-AUC = 0.8781), exhibiting an exactly symmetric confusion matrix (403 FP and 403 FN). Unlike \code{Eyeglasses} or \code{Male}, general ImageNet object features are less specialized for subtle facial-muscle action units:
-\begin{itemize}[leftmargin=18pt, itemsep=1.5pt]
-  \item \emph{False positives} (scores 0.96--0.98 despite label 0) frequently display subtle closed-mouth smiles or gently upturned lip corners, reflecting inherent annotator subjectivity at the neutral-versus-smiling boundary.
-  \item \emph{False negatives} (scores 0.00--0.01 despite label 1) stem from extreme head yaw/profile views, open-mouth shouting or singing expressions with hand/microphone occlusion, or large dark sunglasses obscuring eye-crinkling cues.
-\end{itemize}
+\clearpage
+\paragraph{Smiling.}
+Several false positives show closed-mouth smiles or slightly upturned lip corners.
+In the false negatives, the face is sometimes in profile, the mouth is partly
+covered by a hand or microphone, or sunglasses hide the eyes.
+Figure~\ref{fig:gallery_Smiling} shows examples with scores of 0.96-0.98 for the
+displayed false positives and 0.00-0.01 for the displayed false negatives.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.84\textwidth]{figures/gallery_Smiling.pdf}
-  \caption[Qualitative prediction gallery for Smiling]{Qualitative prediction gallery for \code{Smiling} (\code{MobileNetV3 + LogReg}) with predicted positive-class probabilities shown below each face (\code{results/\allowbreak{}figures/\allowbreak{}gallery\_\allowbreak{}Smiling.pdf}; the leading ``+'' sign reflects the shared signed-score formatting applied across all gallery plots).}
+  \caption{Smiling predictions with positive-class probabilities.}
   \label{fig:gallery_Smiling}
 \end{figure}
+
+% --------------------------------------------------
+\clearpage
+\section{Method Analysis}
+\label{sec:method_analysis}
+
+\subsection{Sensitivity Analysis}
+\label{subsec:c_sensitivity}
+
+The validation curves in Figure~\ref{fig:c_sensitivity} favor stronger regularization across the pilot. Eleven of the twelve learned configurations peak at $C=0.001$ or $C=0.01$. The apparent exception is small. ResNet-18 with logistic regression on \code{Smiling} gains only 0.11 F1 percentage points when $C$ rises from 0.01 to 0.1. The full grid in Appendix~\ref{app:tuning} shows how flat the curve is near that optimum.
+
+The cost of choosing $C$ poorly depends on the target. For the rare \code{Eyeglasses} label, logistic regression reaches validation F1 below 0.30 with either backbone at $C=10^{-4}$. With MobileNetV3-Large, the linear SVM reaches 0.8285 at $C=0.001$ and drops to 0.7129 at $C=10$. The loss at both ends of the grid supports selecting $C$ for each attribute and classifier. These curves measure sensitivity under the pilot's validation split.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/c_sensitivity.pdf}
+  \caption{Validation F1 across the tested values of $C$. Outlined markers show the selected value for each curve.}
+  \label{fig:c_sensitivity}
+\end{figure}
+
+\subsection{Backbone comparison}
+\label{subsec:backbone_comp}
+
+The backbone comparison holds the target and classifier family fixed and lets each configuration select its own $C$ on validation data. Under this protocol, MobileNetV3-Large improves test F1 in all six matched comparisons, by 1.33 to 5.60 percentage points. The largest gain comes from the linear SVM on \code{Eyeglasses}. Its precision rises from 87.23\% to 96.11\%, while recall rises from 65.86\% to 69.48\%. The gain therefore reflects fewer false alarms as well as better recovery of the rare positive class.
+
+\begin{table}[H]
+  \centering
+  \caption{Backbone cost and extraction throughput. FLOPs are per $224\times224$ image for the original classifiers~\cite{torchvision_models}. Parameter counts exclude the classification heads. Arrows indicate the preferred direction.}
+  \label{tab:backbone_cost}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    \textbf{Backbone} & {\bfseries\boldmath Params (M)\,$\downarrow$} & {\bfseries\boldmath FLOPs (G)\,$\downarrow$} & \textbf{Features} & {\bfseries\boldmath Time (s)\,$\downarrow$} & {\bfseries\boldmath Images/s\,$\uparrow$} \\
+    \midrule
+    ResNet-18 & 11.18 & 1.81 & 512 & 14.06 & 1,991 \\
+    MobileNetV3-Large & 2.97 & 0.22 & 960 & 13.11 & 2,135 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The lower reference operation count is consistent with MobileNetV3-Large's use of depthwise convolutions, which apply spatial filtering separately to each channel~\cite{howard2019mobilenetv3}. However, the roughly eightfold gap in reference compute corresponds to only 7.2\% higher measured throughput in Table~\ref{tab:backbone_cost}. Throughput is the number of images processed (28,000) divided by the recorded extraction time on an RTX~A4000 at batch size 64. The timer covers model setup, image loading and transforms, and the batched forward passes, including transfer of the resulting features to CPU memory. Feature serialization runs after the timer stops. A single timing per backbone gives no estimate of run-to-run variation or the time spent in each stage.
+
+MobileNetV3-Large also emits 1.875 times as many features per image. Its smaller network therefore gives the downstream classifiers a wider input. The matched comparisons measure the combined effect of switching pretrained backbones. Isolating feature width would require comparing them at a common embedding dimension.
+
+\subsection{Classifier comparison}
+\label{subsec:classifier_comp}
+
+Once the backbone is fixed, switching between the two linear classifiers changes test F1 by at most 1.29 percentage points and ROC-AUC by at most 0.0033. The largest F1 gap occurs on \code{Eyeglasses} with MobileNetV3-Large. Both classifiers recover the same fraction of positives (69.48\%), but the SVM reaches 96.11\% precision compared with 92.51\% for logistic regression. Their ROC-AUC values differ by less than 0.001, so the observed advantage is mainly visible at the evaluated decision rules.
+
+Across the six matched comparisons, even the smallest F1 gain from changing backbones exceeds the largest observed gap between the classifiers. This ordering holds for the three pilot attributes under validation-selected regularization and the decision rules used in the experiments.
+
+\clearpage
+\subsection{Feature Analysis with Grad-CAM}
+\label{subsec:gradcam}
+
+We apply Grad-CAM~\cite{selvaraju2017gradcam} to the last $7\times7$ feature map $A$ of
+MobileNetV3-Large, before global average pooling. For each validation-selected probe,
+we differentiate the raw score $s$ for a positive prediction and $-s$ for a negative
+prediction. With this signed score $s_{\hat y}$, the map is
+\begin{equation}
+  \alpha_c = \frac{1}{HW}\sum_{i,j}\frac{\partial s_{\hat y}}{\partial A_{c,i,j}},
+  \qquad
+  M_{i,j} = \max\!\left(0, \sum_c \alpha_c A_{c,i,j}\right).
+  \label{eq:gradcam}
+\end{equation}
+Because the probe is linear and pooling takes a spatial average, $\alpha_c$ equals
+the signed probe coefficient divided by the fitted feature scale and by $HW$.
+For the same attribute and predicted class, the channel weights are fixed across
+images. The spatial pattern varies with the activations.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.70\textwidth]{figures/gradcam.pdf}
+  \caption{Grad-CAM for one correctly predicted positive (left column) and negative
+  (right column) per attribute. Each cell pairs the test crop and predicted label
+  with its overlay. Warmer colors indicate greater support within that crop.}
+  \label{fig:gradcam}
+\end{figure}
+
+In Figure~\ref{fig:gradcam}, support for positive \code{Eyeglasses} peaks near the
+frames. In the crop shown for three attributes, the positive \code{Smiling} map concentrates near the
+mouth and nose, while the maps for negative \code{Eyeglasses} and \code{Male} cover
+a broader area. Each map shows relative spatial support within its crop.
 
 % --------------------------------------------------
 \section{Discussion, Limitations, and Conclusion}
 \label{sec:discussion}
 
-\subsection{Key Findings and Practical Insights}
-\label{subsec:findings}
+The analysis of all 40 CelebA annotations showed that positive-label frequencies
+vary widely and that several appearance labels co-occur. Both findings matter
+when interpreting a linear probe. For example, an always-negative predictor for
+\code{Bald} reaches 97.76\% accuracy on the full dataset with zero positive recall.
+We therefore use positive-class F1 to select probes and use precision, recall,
+and ROC-AUC to examine where their performance differs.
 
-Synthesizing the quantitative and qualitative results produces four actionable conclusions for image-based classical ML pipelines:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{Backbone representation dominates downstream linear classifier choice}: MobileNetV3-Large consistently outperforms ResNet-18 across every attribute and linear model, whereas \code{LinearSVC} and \code{LogisticRegression} perform nearly identically on the same feature matrix.
-  \item \textbf{Strong L2 regularization is essential for frozen CNN embeddings}: High-dimensional pooled features over 20,000 training images overfit rapidly at weak regularization ($C \ge 1.0$), especially on rare classes; searching downward into $C \in [10^{-3}, 10^{-2}]$ was decisive for generalization.
-  \item \textbf{Attribute difficulty tracks visual granularity and label subjectivity}: Global structural cues (\code{Male}) and distinct accessory objects (\code{Eyeglasses}) transfer readily from ImageNet representations, whereas subtle expression semantics (\code{Smiling}) encounter an earlier linear-probe ceiling without task-specific feature adaptation.
-  \item \textbf{Ranking quality can exceed thresholded classification under imbalance}: On \code{Eyeglasses}, the gap between near-ceiling ROC-AUC (0.9774) and moderate Recall (0.6948) indicates that substantial F1 gains are likely achievable purely through post-hoc threshold calibration without retraining the feature extractor.
-\end{enumerate}
+In the three-attribute pilot, switching from ResNet-18 to MobileNetV3-Large
+improved test F1 in all six matched comparisons. The gains exceeded the
+differences between logistic regression and the linear SVM on the same features.
+MobileNetV3-Large also processed 7.2\% more images per second in the recorded
+extraction run, with fewer parameters and a wider pooled representation.
+Validation results favored stronger regularization in most configurations.
+For \code{Eyeglasses}, the selected probe achieved 0.9774 ROC-AUC and 0.6948 recall,
+which leaves room to test a different operating threshold on validation data.
 
-\subsection{Limitations and Threats to Validity}
-\label{subsec:limitations}
+The expanded run extends the comparison to 240 configurations across all 40
+attributes (Appendix~\ref{app:supplementary}). MobileNetV3-Large supplied the
+validation-selected learned probe for 36 attributes, but performance still varied
+substantially by target. For example, the selected \code{Big Lips} probe reached
+0.2698 test F1 and recovered only 18.06\% of positives. The confusion matrices and
+test-image galleries illustrate how these aggregate scores arise from different
+errors. The Grad-CAM overlay for a positive \code{Eyeglasses} prediction peaks
+near the frames, while some other maps extend beyond the face. These overlays
+show spatial support for individual predictions at the feature map's resolution.
+The co-occurrence analysis and overlays alone cannot establish which cues are
+necessary for a prediction.
 
-Six methodological limitations constrain the interpretation and generality of these results:
-\begin{itemize}[leftmargin=18pt, itemsep=2pt]
-  \item \textbf{Subsampled dataset}: Training and evaluation used 28,000 of 202,599 images ($\approx 13.8\%$ of CelebA). Consequently, absolute test scores are not directly comparable to published benchmarks evaluated on the full 19,962-image test split.
-  \item \textbf{Single random seed}: All runs used a single sampling and initialization seed (\code{seed = 42}); multi-seed mean $\pm$ standard deviation intervals were not measured, which matters most for \code{Eyeglasses} ($n_{\text{pos, test}} = 249$).
-  \item \textbf{No class-imbalance mitigation}: Neither \code{class\_\allowbreak{}weight="balanced"} nor validation-based decision-threshold optimization was tested for \code{Eyeglasses}, leaving Recall visibly below Precision (0.6948 vs.\ 0.9611).
-  \item \textbf{Frozen features only and linear classifiers only}: End-to-end CNN fine-tuning (deep learning extension) and non-linear classical classifiers (e.g., RBF-SVM, Random Forest) were not executed; thus we cannot quantify the exact gain from task-specific feature adaptation on \code{Smiling}.
-  \item \textbf{Mirror format and identity verification}: The GPU run used PNG exports from \code{flwrlabs/\allowbreak{}celeba} rather than the original Kaggle JPEGs audited in the notebook; while official partition codes were preserved, identity disjointness (\code{celeb\_\allowbreak{}id}) was relied upon from CelebA's protocol rather than independently re-audited.
-  \item \textbf{Minor geometric distortion and timing coverage}: Square resizing ($218 \times 178 \to 224 \times 224$) introduces slight horizontal stretching, and wall-clock timing was logged for CNN feature extraction (13--14\,s) but not separately for downstream classifier fitting or per-image inference latency.
-\end{itemize}
-
-\subsection{Future Work}
-\label{subsec:future_work}
-
-Four concrete extensions directly address the limitations above:
-\begin{enumerate}[leftmargin=20pt, itemsep=2pt]
-  \item \textbf{Imbalance-aware thresholding}: Sweep decision thresholds on the saved \code{validation\_\allowbreak{}predictions.csv} files (and compare with \code{class\_\allowbreak{}weight="balanced"}) to raise \code{Eyeglasses} Recall while controlling Precision.
-  \item \textbf{Richer feature extractors and end-to-end fine-tuning}: Benchmark \code{resnet50} (already implemented in \code{extraction.py}) and Vision Transformers (ViT / Swin) alongside an end-to-end fine-tuned MobileNetV3/ResNet baseline to quantify the cost--accuracy trade-off against frozen linear probes, especially on \code{Smiling}.
-  \item \textbf{Full-dataset and multi-seed evaluation}: Scale the pipeline to all 202,599 CelebA images across three random seeds to obtain tighter confidence intervals.
-  \item \textbf{Non-linear classifiers and calibration}: Evaluate RBF-SVM or shallow MLPs on top of frozen features and apply Platt/isotonic probability calibration to \code{LinearSVC} margins.
-\end{enumerate}
-
-\subsection{Conclusion}
-\label{subsec:conclusion}
-
-We designed, verified, and evaluated a complete, leakage-free Machine Learning pipeline for facial-attribute classification on CelebA following Task~3 of Machine Learning (CO3117). Grounded in full-dataset EDA across 202,599 images, our 18-configuration experiment on 28,000 officially partitioned images demonstrates that frozen \textbf{MobileNetV3-Large} representations paired with strongly regularized linear classifiers deliver strong generalization across diverse attribute regimes---achieving test F1-scores of \textbf{0.8065} on \code{Eyeglasses} (\code{LinearSVC}, $C=0.001$), \textbf{0.9187} on \code{Male} (\code{LinearSVC}, $C=0.001$), and \textbf{0.7962} on \code{Smiling} (\code{LogisticRegression}, $C=0.01$)---while completing feature extraction in 13.11 seconds on a single GPU. Together, our quantitative sensitivity curves, confusion matrices, and visual error galleries pinpoint clear, evidence-backed avenues for future improvement through threshold calibration and task-specific fine-tuning.
+Taken together, the experiments support MobileNetV3-Large as a starting point
+for frozen linear probes on these CelebA splits. The comparison uses a single
+sample of 28,000 images drawn from the official partitions, and identity
+disjointness remains unverified. Repeating the comparison across samples would
+help assess the stability of the backbone gains, especially for rare attributes.
+For tasks with weak ranking, such as \code{Big Lips}, a comparison with fine-tuned
+features could test whether adapting the representation improves performance.
 
 % ==================== REFERENCES ====================
 \clearpage
@@ -712,58 +908,165 @@ We designed, verified, and evaluated a complete, leakage-free Machine Learning p
 \clearpage
 \appendix
 
+\section{Exploratory image examples and class counts}
+\label{app:eda}
+
+Figures~\ref{fig:attributes_1} and~\ref{fig:attributes_2} show one aligned training crop per attribute from the dataset~\cite{celeba_dataset}. Each example has a positive dataset annotation for the displayed label and may have other positive labels. The row numbers are zero-based indices in the dataset's training split. Table~\ref{tab:all_attribute_counts} gives the full-dataset counts for the same 40 attributes.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.77\textheight,keepaspectratio]{figures/eda_attribute_examples_1.pdf}
+  \caption{Positive examples for attributes 1-20 in configuration order.}
+  \label{fig:attributes_1}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{figures/eda_attribute_examples_2.pdf}
+  \caption{Positive examples for attributes 21-40 in configuration order.}
+  \label{fig:attributes_2}
+\end{figure}
+
+\clearpage
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Positive and negative counts across all 202,599 images in the original CelebA annotation table.}
+  \label{tab:all_attribute_counts}
+  \begin{tabular}{@{}lrr@{\hspace{1.2em}}lrr@{}}
+    \toprule
+    \textbf{Attribute} & \textbf{Positive} & \textbf{Negative} & \textbf{Attribute} & \textbf{Positive} & \textbf{Negative} \\
+    \midrule
+    5 o Clock Shadow & 22,516 & 180,083 & Male & 84,434 & 118,165 \\
+    Arched Eyebrows & 54,090 & 148,509 & Mouth Slightly Open & 97,942 & 104,657 \\
+    Attractive & 103,833 & 98,766 & Mustache & 8,417 & 194,182 \\
+    Bags Under Eyes & 41,446 & 161,153 & Narrow Eyes & 23,329 & 179,270 \\
+    Bald & 4,547 & 198,052 & No Beard & 169,158 & 33,441 \\
+    Bangs & 30,709 & 171,890 & Oval Face & 57,567 & 145,032 \\
+    Big Lips & 48,785 & 153,814 & Pale Skin & 8,701 & 193,898 \\
+    Big Nose & 47,516 & 155,083 & Pointy Nose & 56,210 & 146,389 \\
+    Black Hair & 48,472 & 154,127 & Receding Hairline & 16,163 & 186,436 \\
+    Blond Hair & 29,983 & 172,616 & Rosy Cheeks & 13,315 & 189,284 \\
+    Blurry & 10,312 & 192,287 & Sideburns & 11,449 & 191,150 \\
+    Brown Hair & 41,572 & 161,027 & Smiling & 97,669 & 104,930 \\
+    Bushy Eyebrows & 28,803 & 173,796 & Straight Hair & 42,222 & 160,377 \\
+    Chubby & 11,663 & 190,936 & Wavy Hair & 64,744 & 137,855 \\
+    Double Chin & 9,459 & 193,140 & Wearing Earrings & 38,276 & 164,323 \\
+    Eyeglasses & 13,193 & 189,406 & Wearing Hat & 9,818 & 192,781 \\
+    Goatee & 12,716 & 189,883 & Wearing Lipstick & 95,715 & 106,884 \\
+    Gray Hair & 8,499 & 194,100 & Wearing Necklace & 24,913 & 177,686 \\
+    Heavy Makeup & 78,390 & 124,209 & Wearing Necktie & 14,732 & 187,867 \\
+    High Cheekbones & 92,189 & 110,410 & Young & 156,734 & 45,865 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
 \section{Repository Structure and Reproducibility}
 \label{app:repo}
 
-All source code, configurations, unit tests, exported feature files, and experimental results are hosted on GitHub at:
+The full code can be accessed from this repo:\par
+\url{https://github.com/kortav0103/BTL-Machine-learning}
+
+Briefly, the structure of the repository is organized as shown below.
+
 \begin{center}
-  \url{https://github.com/kortav0103/BTL-Machine-learning}
+\begin{tikzpicture}[
+  x=1cm, y=-0.41cm,
+  path name/.style={anchor=west, inner sep=0pt, font=\small\ttfamily},
+  purpose/.style={anchor=west, inner sep=0pt, font=\small, text=black!72},
+  guide/.style={draw=black!22, line width=0.4pt}
+]
+  \draw[guide] (0.32,0.48) -- (0.32,2);
+  \draw[guide] (0.32,3.48) -- (0.32,12);
+  \draw[guide] (0.32,13.48) -- (0.32,14);
+  \foreach \row/\depth/\kind/\name/\note in {
+    0/0/folder/{configs/}/{},
+    1/1/file/{vision/celeba.json}/{Experiment settings},
+    2/1/folder/{styles/}/{Plot styles},
+    3/0/folder/{modules/vision/}/{},
+    4/1/folder/{data/}/{Sample splits and preprocess images},
+    5/1/folder/{eda/}/{Explore images and labels},
+    6/1/folder/{features/}/{Extract embeddings and compute Grad-CAM},
+    7/1/folder/{models/}/{Define classifier pipelines},
+    8/1/folder/{training/}/{Fit classifiers and tune $C$},
+    9/1/folder/{evaluation/}/{Score models and export results},
+    10/1/file/{run.py}/{Run experiments},
+    11/1/file/{plot.py}/{Plot results},
+    12/1/file/{predict.py}/{Predict attributes for new images},
+    13/0/folder/{notebooks/}/{},
+    14/1/file/{run\_vision.ipynb}/{Interactive exploration and experiments},
+    15/0/folder/{scripts/}/{Download data, launch runs, plot Grad-CAM},
+    16/0/folder/{results/}/{Saved features, models, and predictions},
+    17/0/folder/{report/}/{Report source and figures},
+    18/0/folder/{tests/}/{Automated tests},
+    19/0/folder/{meetings/}/{Team meeting notes}
+  }{
+    \ifnum\depth=1
+      \draw[guide] (0.32,\row) -- (0.57,\row);
+    \fi
+    \begin{scope}[shift={(0.16+0.48*\depth,\row)},x=1pt,y=1pt,
+      line width=0.55pt,line join=round]
+      \ifnum\strcmp{\kind}{folder}=0
+        \draw[draw=hcmutblue!82!black,fill=hcmutblue!10]
+          (0,-3) -- (0,4) -- (3,4) -- (4,2.5) -- (10,2.5) -- (10,-3) -- cycle;
+      \else
+        \draw[draw=black!60] (1,-4) -- (1,4) -- (6,4) -- (9,1) -- (9,-4) -- cycle
+          (6,4) -- (6,1) -- (9,1);
+      \fi
+    \end{scope}
+    \node[path name] at (0.65+0.48*\depth,\row) {\name};
+    \ifx\note\empty\else
+      \node[purpose] at (6.1,\row) {\textcolor{black!58}{\#}\enspace\note};
+    \fi
+  }
+\end{tikzpicture}
 \end{center}
 
-\textbf{Repository directory layout (\code{origin/\allowbreak{}main}, commit \code{6ddb47e}):}
-\begin{itemize}[leftmargin=18pt, itemsep=1.5pt]
-  \item \code{configs/\allowbreak{}vision/\allowbreak{}celeba.json} and \code{configs/\allowbreak{}styles/\allowbreak{}}: JSON pipeline configuration and Matplotlib manuscript styling (\code{bar.toml}, \code{heatmap.toml}).
-  \item \code{modules/\allowbreak{}vision/\allowbreak{}eda/\allowbreak{}}: Modular CelebA EDA toolkit (\code{base.py}, \code{labels.py}, \code{images.py}, \code{landmarks.py}, \code{bboxes.py}, \code{eval.py}).
-  \item \code{modules/\allowbreak{}vision/\allowbreak{}data/\allowbreak{}}: Deterministic manifest builder (\code{celeba.py}) and image transform (\code{preprocessing.py}).
-  \item \code{modules/\allowbreak{}vision/\allowbreak{}features/\allowbreak{}}: Pretrained CNN extraction (\code{extraction.py}) and row-aligned \code{.npz} storage (\code{storage.py}).
-  \item \code{modules/\allowbreak{}vision/\allowbreak{}models/\allowbreak{}} \& \code{training/\allowbreak{}}: Classifier pipelines (\code{classification.py}) and leakage-free validation grid search (\code{training/\allowbreak{}classification.py}).
-  \item \code{modules/\allowbreak{}vision/\allowbreak{}evaluation/\allowbreak{}}: Test metrics (\code{classification.py}), multi-run comparison (\code{comparison.py}), error galleries (\code{gallery.py}), and portable artifact bundling (\code{bundle.py}).
-  \item \code{modules/\allowbreak{}vision/\allowbreak{}run.py}, \code{plot.py}, \code{predict.py}: CLI entry points for full experiments, figure re-rendering, and single-image inference.
-  \item \code{notebooks/\allowbreak{}run\_\allowbreak{}vision.ipynb}: CelebA EDA notebook (cells~1--33 executed on Kaggle CelebA) with pipeline invocation cells (cells~35--41) for experiment walkthrough and Google Colab execution.
-  \item \code{results/\allowbreak{}}: Archived outputs including \code{manifest.csv}, \code{comparison.csv}, \code{eda/}, \code{features/} (\code{resnet18.npy}, \code{mobilenetv3-large-ckpt.zip}, JSON metadata), \code{figures/}, \code{gallery/}, and per-run directories containing \code{run.json}, \code{metrics.json}, \code{predictions.csv}, and \code{model.joblib}.
-  \item \code{scripts/\allowbreak{}} \& \code{tests/\allowbreak{}}: Hugging Face CelebA downloader (\code{download\_\allowbreak{}celeba.py}), GPU runner (\code{vast\_\allowbreak{}run.sh}), and automated \code{pytest} suites.
-  \item \code{meetings/}: Weekly meeting logs (\code{MEETINGS.md}) and collaboration records.
-\end{itemize}
-
-\vspace{4pt}
 \noindent\begin{minipage}{\linewidth}
-\textbf{Core reproduction commands:}
-\begin{quote}
-\footnotesize\ttfamily
-uv sync\\
-python scripts/download\_celeba.py --data-dir data\\
-python -m modules.vision.run --config configs/vision/celeba.json \textbackslash\\
-\hspace*{1.2em}--results-dir results\_repro --export-bundle\\
-python -m modules.vision.predict \textbackslash\\
-\hspace*{1.2em}results/Smiling/mobilenet\_v3\_large/logistic\_regression face.jpg\\
+\begin{tikzpicture}
+  \node[anchor=north west, rounded corners=3pt,
+    fill=black!4!blue!2!white, inner xsep=11pt, inner ysep=5pt] {
+    \begin{minipage}{\dimexpr\linewidth-23pt\relax}
+\small\ttfamily\singlespacing
+\textcolor{black!62}{\textgreater\_}\enspace\textbf{Core reproduction commands}\par
+\setlength{\topsep}{2pt}
+\setlength{\partopsep}{0pt}
+\begin{verbatim}
+uv sync
+python scripts/download_celeba.py --data-dir data
+python -m modules.vision.run --config configs/vision/celeba.json \
+  --results-dir results_repro --export-bundle
+python -m modules.vision.predict \
+  results/Smiling/mobilenet_v3_large/logistic_regression face.jpg
 python -m pytest tests -q
-\end{quote}
-\noindent{\small\emph{Note:} Because \code{results/} is already committed in the repository, \code{--results-dir} must point to a fresh output directory whenever \code{--export-bundle} is enabled.}
+\end{verbatim}
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+Use a fresh \code{--results-dir} when running with \code{--export-bundle}.
+The Jupyter workflow in \code{notebooks/run\_vision.ipynb} can be updated to run
+the same experiment steps interactively.
 \end{minipage}
 
-\section{Complete Validation Hyperparameter Tuning Results}
+\clearpage
+\section{Validation F1 by regularization strength}
 \label{app:tuning}
 
-Table~\ref{tab:full_c_grid} lists the exact validation F1-scores across all six tested regularization values ($C \in \{10^{-4},\allowbreak 10^{-3},\allowbreak 10^{-2},\allowbreak 10^{-1},\allowbreak 1.0,\allowbreak 10.0\}$) extracted directly from each configuration's \code{run.json} file on \code{origin/\allowbreak{}main}.
+Table~\ref{tab:full_c_grid} gives the positive-class F1 for every tested $C$,
+using the saved validation results in each run's \code{run.json}.
 
 \begin{table}[H]
   \centering
-  \caption[Full validation F1-score tuning grid across C]{Validation F1-scores across the full six-point $C$ grid for all 12 parameterized configurations ($n_{\text{val}} = 4{,}000$, \code{seed = 42}). \textbf{Bold} entries denote the selected value of $C$ per row.}
+  \caption{Validation F1 for the 12 learned configurations ($n_{\text{val}}=4{,}000$, seed 42). Bold scores mark the selected $C$ in each row.}
   \label{tab:full_c_grid}
   \footnotesize
+  \setlength{\tabcolsep}{5.5pt}
   \begin{tabular}{@{}l l l r r r r r r@{}}
     \toprule
-    \textbf{Target} & \textbf{Extractor} & \textbf{Classifier} & $C{=}10^{-4}$ & $C{=}10^{-3}$ & $C{=}10^{-2}$ & $C{=}0.1$ & $C{=}1.0$ & $C{=}10.0$ \\
+    \textbf{Target} & \textbf{Extractor} & \textbf{Classifier} & {\bfseries\boldmath $C{=}10^{-4}$} & {\bfseries\boldmath $C{=}10^{-3}$} & {\bfseries\boldmath $C{=}10^{-2}$} & {\bfseries\boldmath $C{=}0.1$} & {\bfseries\boldmath $C{=}1.0$} & {\bfseries\boldmath $C{=}10.0$} \\
     \midrule
     \multirow{4}{*}{\code{Eyeglasses}}
       & MobileNetV3 & LinearSVC & 0.7289 & \textbf{0.8285} & 0.8173 & 0.7491 & 0.7211 & 0.7129 \\
@@ -785,5 +1088,90 @@ Table~\ref{tab:full_c_grid} lists the exact validation F1-scores across all six 
     \bottomrule
   \end{tabular}
 \end{table}
+
+\clearpage
+\section{Supplementary Experimental Results}
+\label{app:supplementary}
+
+The expanded run evaluates two frozen backbones and three classifiers across all
+40 attributes (240 configurations). Table~\ref{tab:supplementary_results} reports
+the learned probe with the highest logged validation F1 for each attribute.
+The test columns describe the selected probes at their original decision thresholds.
+Ties use the first listed configuration.
+The \href{https://drive.google.com/file/d/1LhoIb3pm8GBNeEj-3R2Q65j-RtZ5b_X6/view?usp=sharing}{full supplementary results} are available on Google Drive.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\renewcommand{\arraystretch}{1.13}
+\begin{longtable}{@{}l l l c c c c c c c@{}}
+  \caption{Validation-selected results for the 40 CelebA attributes.}
+  \label{tab:supplementary_results} \\
+  \toprule
+  \textbf{Target} & \textbf{Backbone} & \textbf{Classifier} & \textbf{Val F1} &
+  \textbf{Acc} & \textbf{Bal. acc.} & \textbf{Prec} & \textbf{Rec} &
+  \textbf{Test F1} & \textbf{AUC} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Target} & \textbf{Backbone} & \textbf{Classifier} & \textbf{Val F1} &
+  \textbf{Acc} & \textbf{Bal. acc.} & \textbf{Prec} & \textbf{Rec} &
+  \textbf{Test F1} & \textbf{AUC} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  5 o Clock Shadow & MobileNetV3 & LogReg & 0.5082 & 0.9130 & 0.6983 & 0.5556 & 0.4331 & 0.4867 & 0.9151 \\
+  Arched Eyebrows & MobileNetV3 & LinearSVC & 0.5693 & 0.7660 & 0.6959 & 0.6160 & 0.5274 & 0.5683 & 0.8158 \\
+  Attractive & MobileNetV3 & LinearSVC & 0.7815 & 0.7847 & 0.7848 & 0.7577 & 0.8363 & 0.7950 & 0.8700 \\
+  Bags Under Eyes & MobileNetV3 & LogReg & 0.3804 & 0.7992 & 0.6064 & 0.5146 & 0.2806 & 0.3632 & 0.7844 \\
+  Bald & ResNet-18 & LogReg & 0.4487 & 0.9822 & 0.6894 & 0.5660 & 0.3846 & 0.4580 & 0.9788 \\
+  Bangs & MobileNetV3 & LogReg & 0.6359 & 0.9022 & 0.7706 & 0.7000 & 0.5843 & 0.6370 & 0.9187 \\
+  Big Lips & MobileNetV3 & LogReg & 0.2929 & 0.6752 & 0.5510 & 0.5333 & 0.1806 & 0.2698 & 0.6763 \\
+  Big Nose & MobileNetV3 & LinearSVC & 0.4952 & 0.7955 & 0.6484 & 0.5301 & 0.3914 & 0.4503 & 0.7965 \\
+  Black Hair & MobileNetV3 & LinearSVC & 0.6907 & 0.8568 & 0.8007 & 0.7524 & 0.6818 & 0.7154 & 0.9204 \\
+  Blond Hair & MobileNetV3 & LinearSVC & 0.7657 & 0.9360 & 0.8475 & 0.7964 & 0.7248 & 0.7589 & 0.9605 \\
+  Blurry & MobileNetV3 & LogReg & 0.4932 & 0.9520 & 0.6407 & 0.5556 & 0.2941 & 0.3846 & 0.9245 \\
+  Brown Hair & MobileNetV3 & LogReg & 0.5037 & 0.8430 & 0.6882 & 0.5701 & 0.4490 & 0.5024 & 0.8492 \\
+  Bushy Eyebrows & MobileNetV3 & LogReg & 0.4414 & 0.8722 & 0.6007 & 0.5516 & 0.2303 & 0.3250 & 0.8015 \\
+  Chubby & MobileNetV3 & LogReg & 0.3066 & 0.9388 & 0.5973 & 0.3043 & 0.2199 & 0.2553 & 0.8535 \\
+  Double Chin & MobileNetV3 & LogReg & 0.3465 & 0.9438 & 0.5966 & 0.2727 & 0.2182 & 0.2424 & 0.8419 \\
+  Eyeglasses & MobileNetV3 & LinearSVC & 0.8285 & 0.9792 & 0.8465 & 0.9611 & 0.6948 & 0.8065 & 0.9774 \\
+  Goatee & ResNet-18 & LogReg & 0.4741 & 0.9530 & 0.6446 & 0.4228 & 0.3077 & 0.3562 & 0.9214 \\
+  Gray Hair & MobileNetV3 & LogReg & 0.6746 & 0.9768 & 0.7483 & 0.7021 & 0.5038 & 0.5867 & 0.9684 \\
+  Heavy Makeup & MobileNetV3 & LinearSVC & 0.8589 & 0.8638 & 0.8689 & 0.7949 & 0.8969 & 0.8428 & 0.9416 \\
+  High Cheekbones & MobileNetV3 & LinearSVC & 0.7465 & 0.7652 & 0.7642 & 0.7605 & 0.7417 & 0.7510 & 0.8460 \\
+  Male & MobileNetV3 & LinearSVC & 0.9329 & 0.9370 & 0.9361 & 0.9052 & 0.9325 & 0.9187 & 0.9844 \\
+  Mouth Slightly Open & MobileNetV3 & LinearSVC & 0.7379 & 0.7480 & 0.7478 & 0.7488 & 0.7336 & 0.7411 & 0.8231 \\
+  Mustache & MobileNetV3 & LogReg & 0.2716 & 0.9560 & 0.5846 & 0.3253 & 0.1837 & 0.2348 & 0.8516 \\
+  Narrow Eyes & MobileNetV3 & LogReg & 0.1352 & 0.8438 & 0.5257 & 0.3805 & 0.0719 & 0.1210 & 0.6682 \\
+  No Beard & MobileNetV3 & LinearSVC & 0.9395 & 0.9095 & 0.7751 & 0.9347 & 0.9619 & 0.9481 & 0.9301 \\
+  Oval Face & MobileNetV3 & LogReg & 0.3503 & 0.7232 & 0.6070 & 0.5734 & 0.3148 & 0.4064 & 0.7150 \\
+  Pale Skin & MobileNetV3 & LogReg & 0.2767 & 0.9500 & 0.6000 & 0.2982 & 0.2208 & 0.2537 & 0.8433 \\
+  Pointy Nose & MobileNetV3 & LinearSVC & 0.3500 & 0.7325 & 0.5998 & 0.5589 & 0.2912 & 0.3829 & 0.7258 \\
+  Receding Hairline & MobileNetV3 & LogReg & 0.3467 & 0.9010 & 0.5817 & 0.4142 & 0.1907 & 0.2612 & 0.8282 \\
+  Rosy Cheeks & ResNet-18 & LogReg & 0.3719 & 0.9305 & 0.6065 & 0.5242 & 0.2289 & 0.3186 & 0.8919 \\
+  Sideburns & MobileNetV3 & LinearSVC & 0.5466 & 0.9575 & 0.7359 & 0.5843 & 0.4899 & 0.5330 & 0.9480 \\
+  Smiling & MobileNetV3 & LogReg & 0.7959 & 0.7985 & 0.7985 & 0.7962 & 0.7962 & 0.7962 & 0.8781 \\
+  Straight Hair & MobileNetV3 & LogReg & 0.4361 & 0.8092 & 0.6557 & 0.5845 & 0.3865 & 0.4653 & 0.8119 \\
+  Wavy Hair & MobileNetV3 & LinearSVC & 0.7017 & 0.8185 & 0.7863 & 0.8068 & 0.6651 & 0.7291 & 0.8914 \\
+  Wearing Earrings & MobileNetV3 & LogReg & 0.5352 & 0.8358 & 0.7024 & 0.6498 & 0.4726 & 0.5472 & 0.8449 \\
+  Wearing Hat & ResNet-18 & LogReg & 0.8665 & 0.9832 & 0.8875 & 0.8075 & 0.7831 & 0.7951 & 0.9850 \\
+  Wearing Lipstick & MobileNetV3 & LinearSVC & 0.8962 & 0.8930 & 0.8929 & 0.9008 & 0.8948 & 0.8978 & 0.9607 \\
+  Wearing Necklace & MobileNetV3 & LogReg & 0.3068 & 0.8560 & 0.5686 & 0.5000 & 0.1649 & 0.2480 & 0.7918 \\
+  Wearing Necktie & MobileNetV3 & LinearSVC & 0.6978 & 0.9582 & 0.8278 & 0.7094 & 0.6763 & 0.6924 & 0.9599 \\
+  Young & MobileNetV3 & LogReg & 0.9005 & 0.8458 & 0.7116 & 0.8522 & 0.9656 & 0.9054 & 0.8586 \\
+\end{longtable}
+\endgroup
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{figures/supplementary_predictions.pdf}
+  \caption{Test predictions for 16 attributes grouped by topic. Each row uses the probe selected by validation F1.
+  Column headings give the outcome and the true/predicted labels. TP and TN are correct predictions, while FP and FN are false positives and false negatives. A label of 1 indicates presence.}
+  \label{fig:supplementary_predictions}
+\end{figure}
+\end{landscape}
 
 \end{document}

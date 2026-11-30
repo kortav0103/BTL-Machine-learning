@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+from math import ceil
 from pathlib import Path
+from textwrap import fill
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -36,14 +38,29 @@ def collect_runs(results_dir: str | Path) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns)
 
 
+def _panel_grid(count: int, style: dict, *, sharey: bool = False):
+    columns = min(count, 4)
+    rows = ceil(count / columns)
+    figure = style["figure"]
+    width = figure["one_column_width"] if columns == 1 else figure["two_column_width"]
+    if columns == 4:
+        width *= 4 / 3
+    fig, grid = plt.subplots(
+        rows, columns, figsize=(width, rows * figure["height"]), squeeze=False, sharey=sharey,
+    )
+    axes = grid.ravel()
+    for ax in axes[count:]:
+        ax.set_visible(False)
+    return fig, axes[:count]
+
+
 def plot_comparison(table: pd.DataFrame, metric: str = "test_f1") -> plt.Figure:
     """Grouped bars of ``metric`` per classifier and extractor, one panel per target."""
     style = apply_style("bar")
     palette, bar = style["palette"], style["bar"]
     targets = sorted(table["target"].unique())
-    width = style["figure"]["two_column_width"] if len(targets) > 1 else style["figure"]["one_column_width"]
-    fig, axes = plt.subplots(1, len(targets), figsize=(width, style["figure"]["height"]), squeeze=False, sharey=True)
-    for ax, target in zip(axes[0], targets):
+    fig, axes = _panel_grid(len(targets), style, sharey=True)
+    for ax, target in zip(axes, targets):
         pivot = table[table["target"] == target].pivot(index="classifier", columns="extractor", values=metric)
         x = np.arange(len(pivot.index))
         step = bar["height"] / max(len(pivot.columns), 1)
@@ -57,9 +74,9 @@ def plot_comparison(table: pd.DataFrame, metric: str = "test_f1") -> plt.Figure:
         ax.set_title(target.replace("_", " "))
         ax.set_ylim(0, 1.15)
         style_bar_axes(ax, style)
-    axes[0][0].set_ylabel(metric.replace("test_", "test ").replace("_", "-"))
-    handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    axes[0].set_ylabel(metric.replace("test_", "test ").replace("_", "-"))
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.3 / fig.get_figheight()))
     fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.0))
     return fig
 
@@ -68,9 +85,8 @@ def plot_confusion_matrices(runs: list[tuple[str, pd.DataFrame]]) -> plt.Figure:
     """Row-normalised confusion matrices, one panel per ``(title, predictions)`` pair."""
     style = apply_style("heatmap")
     cmap, cells = sequential_cmap(style), style["cells"]
-    width = style["figure"]["two_column_width"] if len(runs) > 1 else style["figure"]["one_column_width"]
-    fig, axes = plt.subplots(1, len(runs), figsize=(width, style["figure"]["height"]), squeeze=False)
-    for ax, (title, preds) in zip(axes[0], runs):
+    fig, axes = _panel_grid(len(runs), style)
+    for ax, (title, preds) in zip(axes, runs):
         counts = pd.crosstab(preds["y_true"], preds["y_pred"]).reindex(index=[0, 1], columns=[0, 1], fill_value=0)
         rates = counts.to_numpy() / np.maximum(counts.to_numpy().sum(axis=1, keepdims=True), 1)
         ax.imshow(rates, cmap=cmap, vmin=0, vmax=1)
@@ -84,8 +100,8 @@ def plot_confusion_matrices(runs: list[tuple[str, pd.DataFrame]]) -> plt.Figure:
         ax.grid(which="minor", color=cells["edgecolor"], linewidth=cells["edge_linewidth"] * 4)
         ax.tick_params(which="minor", length=0)
         ax.set_xlabel("predicted")
-        ax.set_title(title)
-    axes[0][0].set_ylabel("true")
+        ax.set_title("\n".join(fill(line, width=25) for line in title.splitlines()))
+    axes[0].set_ylabel("true")
     fig.tight_layout()
     return fig
 
